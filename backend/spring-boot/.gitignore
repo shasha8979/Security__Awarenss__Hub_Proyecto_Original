@@ -34,3 +34,14 @@ build/
 
 # Credenciales locales
 .env
+
+### Vaadin (archivos generados en modo desarrollo) ###
+node_modules/
+src/main/frontend/generated/
+src/main/bundles/
+package.json
+package-lock.json
+tsconfig.json
+types.d.ts
+vite.config.ts
+vite.generated.ts
