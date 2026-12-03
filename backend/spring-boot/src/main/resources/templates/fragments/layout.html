@@ -22,6 +22,8 @@
     <link rel="stylesheet" th:href="@{/admin/css/dashboard.css}">
     <link rel="stylesheet" th:href="@{/admin/css/admin-views-common.css}">
     <link rel="stylesheet" th:if="${cssExtra != null}" th:href="@{/admin/css/{hoja}(hoja=${cssExtra})}">
+    <!-- Tema unificado: va al final para unificar colores y botones de todas las vistas -->
+    <link rel="stylesheet" th:href="@{/admin/css/tema-sah.css}">
 </head>
 
 <body>

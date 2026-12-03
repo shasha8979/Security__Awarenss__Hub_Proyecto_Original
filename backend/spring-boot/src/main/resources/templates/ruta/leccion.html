@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!--
+    Una lección de la ruta. El contenido llega en bloques (BloqueContenido)
+    y se muestra siempre con th:text: nunca se interpreta como HTML.
+-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: cabeza(${leccion.titulo()}, 'ruta-aprendizaje.css')}"></head>
+<body>
+<div class="admin-layout">
+
+    <aside th:replace="~{fragments/layout :: barraLateral('mis-capacitaciones')}"></aside>
+
+    <main class="admin-main">
+        <header th:replace="~{fragments/layout :: barraSuperior('Ruta de aprendizaje')}"></header>
+
+        <section class="admin-content">
+            <div class="admin-view ruta">
+
+                <div th:replace="~{fragments/layout :: mensajes}"></div>
+
+                <a th:href="@{/curso/{a}(a=${leccion.asignacionId()})}" class="ruta-volver"
+                   th:text="'← ' + ${leccion.tituloCurso()}">← Curso</a>
+
+                <article class="leccion">
+                    <header class="leccion-cabecera">
+                        <span class="section-label"
+                              th:text="'MÓDULO ' + ${leccion.moduloOrden()} + ' · ' + ${#strings.toUpperCase(leccion.moduloTitulo())}">MÓDULO</span>
+                        <h2 th:text="${leccion.titulo()}">Lección</h2>
+                        <div class="ruta-datos">
+                            <span th:text="'Lección ' + ${leccion.posicion()} + ' de ' + ${leccion.totalLecciones()}">Lección 1 de 11</span>
+                            <span th:text="${leccion.minutos()} + ' min de lectura'">5 min</span>
+                            <span th:if="${leccion.completada()}" class="leccion-hecha">✓ Terminada</span>
+                        </div>
+                        <div class="ruta-barra">
+                            <div class="ruta-barra-valor"
+                                 th:style="'width:' + ${leccion.posicion() * 100 / leccion.totalLecciones()} + '%'"></div>
+                        </div>
+                    </header>
+
+                    <div class="leccion-cuerpo">
+                        <th:block th:each="b : ${leccion.bloques()}">
+                            <p th:if="${b.tipo() == 'parrafo'}" th:text="${b.lineas()[0]}">Párrafo</p>
+
+                            <h3 th:if="${b.tipo() == 'subtitulo'}" th:text="${b.lineas()[0]}">Subtítulo</h3>
+
+                            <ul th:if="${b.tipo() == 'lista'}">
+                                <li th:each="linea : ${b.lineas()}" th:text="${linea}">Elemento</li>
+                            </ul>
+
+                            <aside th:if="${b.tipo() == 'consejo'}" class="leccion-consejo">
+                                <strong>Recuerda</strong>
+                                <p th:each="linea : ${b.lineas()}" th:text="${linea}">Consejo</p>
+                            </aside>
+
+                            <figure th:if="${b.tipo() == 'ejemplo'}" class="leccion-ejemplo">
+                                <figcaption>Ejemplo de mensaje sospechoso</figcaption>
+                                <p th:each="linea : ${b.lineas()}" th:text="${linea}">Línea</p>
+                            </figure>
+                        </th:block>
+                    </div>
+
+                    <footer class="leccion-navegacion">
+                        <a th:if="${leccion.anteriorId() != null}"
+                           th:href="@{/curso/{a}/leccion/{l}(a=${leccion.asignacionId()}, l=${leccion.anteriorId()})}"
+                           class="ruta-enlace">← Anterior</a>
+                        <span th:if="${leccion.anteriorId() == null}"></span>
+
+                        <form th:if="${!leccion.completada()}"
+                              th:action="@{/curso/{a}/leccion/{l}/completar(a=${leccion.asignacionId()}, l=${leccion.id()})}"
+                              method="post">
+                            <button type="submit" class="admin-button ruta-boton-principal"
+                                    th:text="${leccion.siguienteId() != null} ? 'Terminar y continuar →' : 'Terminar lección ✓'">Terminar</button>
+                        </form>
+
+                        <a th:if="${leccion.completada() and leccion.siguienteId() != null}"
+                           th:href="@{/curso/{a}/leccion/{l}(a=${leccion.asignacionId()}, l=${leccion.siguienteId()})}"
+                           class="admin-button">Siguiente →</a>
+                        <a th:if="${leccion.completada() and leccion.siguienteId() == null}"
+                           th:href="@{/curso/{a}(a=${leccion.asignacionId()})}"
+                           class="admin-button">Volver a la ruta</a>
+                    </footer>
+                </article>
+
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

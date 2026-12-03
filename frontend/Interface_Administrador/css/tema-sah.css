@@ -1,0 +1,599 @@
+/* =========================================================
+   TEMA SAH UNIFICADO (capa final)
+   ---------------------------------------------------------
+   Se carga DESPUÉS de dashboard.css, admin-views-common.css
+   y el CSS propio de cada página (ver fragments/layout.html).
+   No reemplaza esos archivos: solo unifica colores, botones,
+   formularios, tablas y la vista móvil del panel.
+   Para quitarlo: borrar este archivo y su <link> en layout.html.
+   ========================================================= */
+
+:root {
+    --sah-bg: #030807;
+    --sah-surface: #08120e;
+    --sah-surface-2: #0c1813;
+    --sah-input: #0a1511;
+    --sah-border: rgba(255, 255, 255, 0.08);
+    --sah-border-strong: rgba(67, 229, 138, 0.30);
+
+    --sah-primary: #43e58a;
+    --sah-primary-hover: #5cf09c;
+    --sah-primary-ink: #03140b;
+    --sah-primary-soft: rgba(67, 229, 138, 0.10);
+
+    --sah-text: #eef4f1;
+    --sah-text-2: #a9b7b0;
+    --sah-text-3: #6f7f77;
+
+    --sah-success: #43e58a;
+    --sah-warning: #f5b544;
+    --sah-info: #4cc3f5;
+    --sah-danger: #f06868;
+
+    --sah-radius: 10px;
+    --sah-radius-lg: 14px;
+    --sah-control-h: 42px;
+
+    /* Alinea las variables de dashboard.css con el tema */
+    --color-primary: var(--sah-primary);
+    --color-primary-light: var(--sah-primary-hover);
+    --color-danger: var(--sah-danger);
+    --color-text: var(--sah-text);
+    --color-text-secondary: var(--sah-text-2);
+    --color-text-muted: var(--sah-text-3);
+}
+
+.admin-layout {
+    background: var(--sah-bg);
+    color: var(--sah-text);
+}
+
+/* ---------- Encabezado de cada vista: título a la izquierda, acción a la derecha ---------- */
+
+.admin-layout .dashboard-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+}
+
+.admin-layout .dashboard-heading > div {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+
+.admin-layout .dashboard-heading h2 {
+    color: var(--sah-text);
+    line-height: 1.2;
+}
+
+.admin-layout .dashboard-heading p {
+    color: var(--sah-text-2);
+    max-width: 640px;
+}
+
+.admin-layout .section-label {
+    color: var(--sah-primary);
+    letter-spacing: 1.2px;
+}
+
+/* ---------- Botones ---------- */
+
+.admin-layout .admin-button,
+.admin-layout .admin-secondary-button {
+    height: var(--sah-control-h);
+    min-height: var(--sah-control-h);
+    padding: 0 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--sah-radius);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    box-shadow: none;
+}
+
+/* Primario: relleno verde */
+.admin-layout .admin-button {
+    background: var(--sah-primary);
+    border: 1px solid var(--sah-primary);
+    color: var(--sah-primary-ink);
+}
+
+.admin-layout .admin-button:hover {
+    background: var(--sah-primary-hover);
+    border-color: var(--sah-primary-hover);
+    color: var(--sah-primary-ink);
+    transform: translateY(-1px);
+    box-shadow: none;
+}
+
+.admin-layout .admin-button:active {
+    transform: translateY(0);
+}
+
+.admin-layout .admin-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Secundario: contorno */
+.admin-layout .admin-secondary-button {
+    background: transparent;
+    border: 1px solid var(--sah-border-strong);
+    color: var(--sah-text);
+}
+
+.admin-layout .admin-secondary-button:hover {
+    background: var(--sah-primary-soft);
+    border-color: var(--sah-primary);
+    color: var(--sah-primary);
+}
+
+.admin-layout .admin-button:focus-visible,
+.admin-layout .admin-secondary-button:focus-visible,
+.admin-layout .link-action:focus-visible,
+.admin-layout .nav-item:focus-visible {
+    outline: 2px solid var(--sah-primary);
+    outline-offset: 2px;
+}
+
+/* Acciones dentro de las tablas: botones pequeños, alineados y sin saltos */
+.admin-layout td.table-actions,
+.admin-layout .table-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+
+.admin-layout .table-actions form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.admin-layout .link-action {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--sah-border);
+    border-radius: 8px;
+    background: var(--sah-surface-2);
+    color: var(--sah-text-2);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-layout .link-action:hover {
+    border-color: var(--sah-primary);
+    color: var(--sah-primary);
+    background: var(--sah-primary-soft);
+}
+
+/* Botones al final de los formularios */
+.admin-layout .form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--sah-border);
+}
+
+/* ---------- Tarjetas ---------- */
+
+.admin-layout .dashboard-card {
+    background: var(--sah-surface);
+    border: 1px solid var(--sah-border);
+    border-radius: var(--sah-radius-lg);
+}
+
+.admin-layout .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.admin-layout .card-header h3 {
+    color: var(--sah-text);
+}
+
+.admin-layout .card-period {
+    color: var(--sah-text-2);
+}
+
+/* ---------- Barra de filtros ---------- */
+
+.admin-layout .users-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.admin-layout .users-toolbar .search-box {
+    position: relative;
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.admin-layout .users-toolbar .search-box input {
+    padding-left: 38px;
+}
+
+.admin-layout .users-toolbar .search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--sah-text-3);
+    pointer-events: none;
+}
+
+.admin-layout .users-toolbar .users-filter {
+    flex: 0 0 auto;
+    min-width: 180px;
+}
+
+/* ---------- Formularios ---------- */
+
+.admin-layout .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 18px;
+}
+
+.admin-layout .form-group label {
+    color: var(--sah-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.admin-layout .form-group input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-layout .form-group select,
+.admin-layout .form-group textarea,
+.admin-layout .users-toolbar input,
+.admin-layout .users-toolbar select {
+    width: 100%;
+    min-height: var(--sah-control-h);
+    padding: 10px 14px;
+    background: var(--sah-input);
+    border: 1px solid var(--sah-border);
+    border-radius: var(--sah-radius);
+    color: var(--sah-text);
+    font-size: 14px;
+    font-family: inherit;
+    box-shadow: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-layout .form-group textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.admin-layout .form-group input::placeholder,
+.admin-layout .form-group textarea::placeholder,
+.admin-layout .users-toolbar input::placeholder {
+    color: var(--sah-text-3);
+}
+
+.admin-layout .form-group input:focus,
+.admin-layout .form-group select:focus,
+.admin-layout .form-group textarea:focus,
+.admin-layout .users-toolbar input:focus,
+.admin-layout .users-toolbar select:focus {
+    outline: none;
+    border-color: var(--sah-primary);
+    box-shadow: 0 0 0 3px var(--sah-primary-soft);
+}
+
+.admin-layout .form-group input[type="file"] {
+    padding: 10px;
+    background: var(--sah-input);
+    border: 1px dashed var(--sah-border-strong);
+    border-radius: var(--sah-radius);
+    color: var(--sah-text-2);
+}
+
+.admin-layout .field-hint {
+    color: var(--sah-text-3);
+    font-size: 12px;
+}
+
+/* ---------- Selección de varios cursos (asignaciones) ---------- */
+
+.admin-layout .cursos-asignables {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.admin-layout .cursos-asignables legend {
+    color: var(--sah-text);
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    padding: 0;
+}
+
+.admin-layout .curso-opciones {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.admin-layout .curso-opcion {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--sah-input);
+    border: 1px solid var(--sah-border);
+    border-radius: var(--sah-radius);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-layout .curso-opcion:hover {
+    border-color: var(--sah-border-strong);
+}
+
+.admin-layout .curso-opcion:has(input:checked) {
+    border-color: var(--sah-primary);
+    background: var(--sah-primary-soft);
+}
+
+.admin-layout .form-group .curso-opcion input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 2px 0 0;
+    padding: 0;
+    flex: 0 0 auto;
+    accent-color: var(--sah-primary);
+    cursor: pointer;
+}
+
+.admin-layout .curso-opcion-cuerpo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.admin-layout .curso-opcion-cuerpo strong {
+    color: var(--sah-text);
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+.admin-layout .curso-opcion-cuerpo small {
+    color: var(--sah-text-3);
+    font-size: 12px;
+}
+
+.admin-layout .curso-opcion-evaluacion {
+    color: var(--sah-primary);
+    font-size: 12px;
+}
+
+.admin-layout .curso-opcion-evaluacion.sin-evaluacion {
+    color: var(--sah-text-3);
+}
+
+/* ---------- Tablas ---------- */
+
+.admin-layout .table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.admin-layout .users-table,
+.admin-layout .reports-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.admin-layout .users-table th,
+.admin-layout .reports-table th {
+    padding: 12px 16px;
+    background: var(--sah-surface-2);
+    border-bottom: 1px solid var(--sah-border);
+    color: var(--sah-text-3);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.admin-layout .users-table td,
+.admin-layout .reports-table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--sah-border);
+    color: var(--sah-text-2);
+    font-size: 13px;
+    vertical-align: middle;
+}
+
+.admin-layout .users-table td strong,
+.admin-layout .reports-table td strong {
+    color: var(--sah-text);
+}
+
+.admin-layout .users-table td small {
+    color: var(--sah-text-3);
+}
+
+.admin-layout .users-table tbody tr:hover,
+.admin-layout .reports-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-layout .users-table tbody tr:last-child td,
+.admin-layout .reports-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.admin-layout .table-footer {
+    color: var(--sah-text-3);
+    font-size: 12px;
+}
+
+/* ---------- Estados y mensajes ---------- */
+
+.admin-layout .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.admin-layout .badge-activo,
+.admin-layout .badge-completado {
+    background: rgba(67, 229, 138, 0.12);
+    color: var(--sah-success);
+}
+
+.admin-layout .badge-inactivo {
+    background: rgba(240, 104, 104, 0.12);
+    color: var(--sah-danger);
+}
+
+.admin-layout .badge-pendiente {
+    background: rgba(245, 181, 68, 0.12);
+    color: var(--sah-warning);
+}
+
+.admin-layout .badge-progreso {
+    background: rgba(76, 195, 245, 0.12);
+    color: var(--sah-info);
+}
+
+.admin-layout .admin-alert {
+    border-radius: var(--sah-radius);
+}
+
+.admin-layout .admin-alert-success {
+    background: rgba(67, 229, 138, 0.10);
+    border: 1px solid rgba(67, 229, 138, 0.35);
+    color: var(--sah-success);
+}
+
+.admin-layout .admin-alert-error {
+    background: rgba(240, 104, 104, 0.10);
+    border: 1px solid rgba(240, 104, 104, 0.35);
+    color: var(--sah-danger);
+}
+
+/* ---------- Barra lateral ---------- */
+
+.admin-layout .nav-item.active {
+    background: var(--sah-primary-soft);
+    color: var(--sah-primary);
+}
+
+/* ---------- Móvil ---------- */
+
+/* dashboard.css oculta la barra lateral entre 681 y 850 px y deja
+   el panel sin menú; aquí se muestra arriba, como en pantallas pequeñas. */
+@media (max-width: 850px) {
+    .admin-layout {
+        display: block;
+    }
+
+    .admin-layout .admin-sidebar {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: auto;
+        min-height: auto;
+    }
+
+    .admin-layout .admin-navigation {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 6px;
+    }
+
+    .admin-layout .navigation-title {
+        grid-column: 1 / -1;
+    }
+
+    .admin-layout .admin-main {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .admin-layout .dashboard-heading {
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 600px) {
+    .admin-layout .admin-content {
+        padding: 24px 16px 40px;
+    }
+
+    /* Botón principal del encabezado a todo el ancho */
+    .admin-layout .dashboard-heading > .admin-button,
+    .admin-layout .dashboard-heading > .admin-secondary-button {
+        width: 100%;
+    }
+
+    .admin-layout .users-toolbar > * {
+        flex: 1 1 100%;
+    }
+
+    .admin-layout .users-toolbar .admin-button {
+        width: 100%;
+    }
+
+    .admin-layout .form-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .admin-layout .form-actions > * {
+        width: 100%;
+    }
+
+    .admin-layout .users-table th,
+    .admin-layout .users-table td,
+    .admin-layout .reports-table th,
+    .admin-layout .reports-table td {
+        padding: 12px;
+    }
+}

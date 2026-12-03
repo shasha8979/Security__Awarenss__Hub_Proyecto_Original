@@ -74,32 +74,33 @@
                             <small class="field-hint" th:if="${errores['usuarioId']}" th:text="${errores['usuarioId']}"></small>
                         </div>
 
-                        <div class="form-group">
-                            <label for="asignacionTipo">Tipo</label>
-                            <select id="asignacionTipo" name="tipo" required>
-                                <option value="curso">Curso</option>
-                                <option value="evaluacion">Evaluación</option>
-                            </select>
-                        </div>
+                        <!-- Cursos: se pueden marcar varios. Cada uno trae su propia
+                             evaluación final, así que no se elige una evaluación aparte. -->
+                        <fieldset class="form-group cursos-asignables">
+                            <legend>Cursos a asignar</legend>
+                            <small class="field-hint">
+                                Marca uno o varios. Cada curso incluye su evaluación final;
+                                los que el estudiante ya tenga no se duplican.
+                            </small>
 
-                        <div class="form-group">
-                            <label for="asignacionCurso">Curso (si el tipo es Curso)</label>
-                            <select id="asignacionCurso" name="cursoId">
-                                <option value="">—</option>
-                                <option th:each="c : ${cursos}" th:value="${c.id}" th:text="${c.titulo}">Curso</option>
-                            </select>
-                        </div>
+                            <p class="field-hint" th:if="${#lists.isEmpty(cursos)}">No hay cursos activos para asignar.</p>
 
-                        <div class="form-group">
-                            <label for="asignacionEvaluacion">Evaluación (si el tipo es Evaluación)</label>
-                            <select id="asignacionEvaluacion" name="evaluacionId">
-                                <option value="">—</option>
-                                <option th:each="e : ${evaluaciones}" th:value="${e.id}" th:text="${e.titulo}">Evaluación</option>
-                            </select>
-                        </div>
+                            <div class="curso-opciones">
+                                <label class="curso-opcion" th:each="c : ${cursos}" th:for="'curso' + ${c.id}">
+                                    <input type="checkbox" name="cursoIds" th:id="'curso' + ${c.id}" th:value="${c.id}">
+                                    <span class="curso-opcion-cuerpo">
+                                        <strong th:text="${c.titulo}">Curso</strong>
+                                        <small th:text="${c.nivel != null ? 'Nivel ' + c.nivel : ''} + ${c.duracionHoras != null ? ' · ' + c.duracionHoras + ' h' : ''}">Nivel básico · 4 h</small>
+                                        <span class="curso-opcion-evaluacion"
+                                              th:classappend="${c.evaluacion == null} ? 'sin-evaluacion'"
+                                              th:text="${c.evaluacion != null} ? '✓ ' + ${c.evaluacion} : 'Sin evaluación final'">✓ Evaluación final</span>
+                                    </span>
+                                </label>
+                            </div>
+                        </fieldset>
 
                         <div class="form-actions">
-                            <button type="submit" class="admin-button">Asignar</button>
+                            <button type="submit" class="admin-button">Asignar cursos seleccionados</button>
                         </div>
                     </form>
                 </div>

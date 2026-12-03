@@ -17,6 +17,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.csrf.CsrfException;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -116,9 +118,11 @@ public class SecurityConfig {
         http
                 .authenticationProvider(authenticationProvider)
                 .authorizeHttpRequests(reglas -> reglas
-                        // Login y estilos (CSS del frontend): públicos
-                        .requestMatchers("/login", "/admin/css/**", "/auth/**",
-                                "/error").permitAll()
+                        // El contenido del curso exige sesión (antes lo hacía course.php)
+                        .requestMatchers("/landing/Interface_User/**").authenticated()
+                        // Landing, login y estilos (CSS del frontend): públicos
+                        .requestMatchers("/", "/login", "/landing/**", "/admin/css/**",
+                                "/auth/**", "/error").permitAll()
                         // Administración del sistema: solo administrador
                         .requestMatchers("/panel/**", "/usuarios/**", "/empresas/**", "/cursos/**",
                                 "/evaluaciones/**", "/reportes/**").hasRole("ADMIN")
@@ -126,7 +130,7 @@ public class SecurityConfig {
                         .requestMatchers("/asignaciones/**")
                                 .hasAnyRole("ADMIN", "ADMIN_EMPRESA")
                         .requestMatchers("/seguimiento/**").hasRole("ADMIN_EMPRESA")
-                        .requestMatchers("/mis-capacitaciones/**").hasRole("EMPLEADO")
+                        .requestMatchers("/mis-capacitaciones/**", "/curso/**").hasRole("EMPLEADO")
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/login")
@@ -134,7 +138,21 @@ public class SecurityConfig {
                         .permitAll())
                 .logout(logout -> logout
                         .logoutSuccessUrl("/login?logout")
-                        .permitAll());
+                        .permitAll())
+                // Token CSRF vencido (p. ej. la app se reinició con la página abierta):
+                // no es falta de permisos, así que se envía al login en vez de mostrar 403.
+                .exceptionHandling(errores -> errores.accessDeniedHandler((peticion, respuesta, ex) -> {
+                    if (ex instanceof CsrfException) {
+                        var sesion = peticion.getSession(false);
+                        if (sesion != null) {
+                            sesion.invalidate();
+                        }
+                        boolean esLogout = "/logout".equals(peticion.getServletPath());
+                        respuesta.sendRedirect(peticion.getContextPath() + (esLogout ? "/login?logout" : "/login"));
+                        return;
+                    }
+                    new AccessDeniedHandlerImpl().handle(peticion, respuesta, ex);
+                }));
 
         return http.build();
     }

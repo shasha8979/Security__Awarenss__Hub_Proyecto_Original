@@ -19,7 +19,7 @@
                     <div>
                         <span class="section-label">CAPACITACIÓN</span>
                         <h2>Mis capacitaciones</h2>
-                        <p>Marca "Iniciar" cuando comiences y "Completar" al terminar: tu empresa verá tu avance.</p>
+                        <p>Abre cada capacitación para recorrer sus lecciones y presentar la evaluación final: tu empresa verá tu avance.</p>
                     </div>
                 </div>
 
@@ -86,16 +86,8 @@
                                     <td><span th:replace="~{fragments/estado :: asignacion(${a.estado})}"></span></td>
                                     <td th:text="${a.fechaAsignacion != null} ? ${#temporals.format(a.fechaAsignacion, 'dd/MM/yyyy')} : '—'">fecha</td>
                                     <td class="table-actions">
-                                        <form th:if="${a.estado.name() == 'pendiente'}"
-                                            th:action="@{/mis-capacitaciones/{id}/avance(id=${a.id})}" method="post">
-                                            <input type="hidden" name="estado" value="progreso">
-                                            <button type="submit" class="admin-button">Iniciar</button>
-                                        </form>
-                                        <form th:if="${a.estado.name() == 'progreso'}"
-                                            th:action="@{/mis-capacitaciones/{id}/avance(id=${a.id})}" method="post">
-                                            <input type="hidden" name="estado" value="completado">
-                                            <button type="submit" class="admin-button">Completar</button>
-                                        </form>
+                                        <a th:href="@{/curso/{id}(id=${a.id})}" class="admin-button"
+                                           th:text="${a.estado.name() == 'pendiente'} ? 'Comenzar' : (${a.estado.name() == 'progreso'} ? 'Continuar' : 'Ver')">Abrir</a>
                                         <span th:if="${a.estado.name() == 'completado'}">✓ Terminada</span>
                                     </td>
                                 </tr>

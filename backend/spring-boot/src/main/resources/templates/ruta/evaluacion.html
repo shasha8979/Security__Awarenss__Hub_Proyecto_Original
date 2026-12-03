@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!--
+    Cuestionario de la evaluación final. Cada pregunta envía el campo
+    "p{idPregunta}" con el id de la opción elegida. Las opciones no
+    indican cuál es la correcta: se califica en el servidor.
+-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: cabeza(${cuestionario.titulo()}, 'ruta-aprendizaje.css')}"></head>
+<body>
+<div class="admin-layout">
+
+    <aside th:replace="~{fragments/layout :: barraLateral('mis-capacitaciones')}"></aside>
+
+    <main class="admin-main">
+        <header th:replace="~{fragments/layout :: barraSuperior('Evaluación final')}"></header>
+
+        <section class="admin-content">
+            <div class="admin-view ruta">
+
+                <div th:replace="~{fragments/layout :: mensajes}"></div>
+
+                <a th:href="@{/curso/{a}(a=${cuestionario.asignacionId()})}" class="ruta-volver">← Volver a la ruta</a>
+
+                <div class="leccion-cabecera">
+                    <span class="section-label">EVALUACIÓN FINAL</span>
+                    <h2 th:text="${cuestionario.titulo()}">Evaluación</h2>
+                    <p th:text="${cuestionario.descripcion()}">Descripción</p>
+                    <div class="ruta-datos">
+                        <span th:text="${#lists.size(cuestionario.preguntas())} + ' preguntas'">10 preguntas</span>
+                        <span th:text="'Apruebas con ' + ${cuestionario.porcentajeAprobacion()} + '%'">80%</span>
+                        <span th:if="${cuestionario.intentosPrevios() > 0}"
+                              th:text="'Intento número ' + ${cuestionario.intentosPrevios() + 1}">Intento 2</span>
+                    </div>
+                </div>
+
+                <form th:action="@{/curso/{a}/evaluacion(a=${cuestionario.asignacionId()})}" method="post"
+                      class="cuestionario">
+
+                    <fieldset th:each="p : ${cuestionario.preguntas()}" class="pregunta">
+                        <legend>
+                            <span class="pregunta-numero" th:text="${p.orden()}">1</span>
+                            <span th:text="${p.enunciado()}">Enunciado</span>
+                        </legend>
+
+                        <label th:each="o : ${p.opciones()}" class="opcion">
+                            <input type="radio" th:name="'p' + ${p.id()}" th:value="${o.id()}" required>
+                            <span th:text="${o.texto()}">Opción</span>
+                        </label>
+                    </fieldset>
+
+                    <div class="leccion-navegacion">
+                        <span>Revisa tus respuestas antes de enviar.</span>
+                        <button type="submit" class="admin-button ruta-boton-principal">Enviar evaluación</button>
+                    </div>
+                </form>
+
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

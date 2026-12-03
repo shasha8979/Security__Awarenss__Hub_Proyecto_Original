@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- Nota de la evaluación final con la revisión de cada pregunta -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: cabeza('Resultado', 'ruta-aprendizaje.css')}"></head>
+<body>
+<div class="admin-layout">
+
+    <aside th:replace="~{fragments/layout :: barraLateral('mis-capacitaciones')}"></aside>
+
+    <main class="admin-main">
+        <header th:replace="~{fragments/layout :: barraSuperior('Resultado de la evaluación')}"></header>
+
+        <section class="admin-content">
+            <div class="admin-view ruta">
+
+                <div class="resultado" th:classappend="${resultado.aprobado()} ? 'resultado-aprobado' : 'resultado-reprobado'">
+                    <div class="resultado-nota" th:text="${resultado.puntaje()} + '%'">80%</div>
+                    <div>
+                        <span class="section-label" th:text="${resultado.tituloEvaluacion()}">EVALUACIÓN</span>
+                        <h2 th:text="${resultado.aprobado()} ? '¡Aprobaste! Capacitación completada' : 'Aún no alcanzas la nota mínima'">Resultado</h2>
+                        <p th:text="${resultado.correctas()} + ' de ' + ${resultado.total()} + ' respuestas correctas. Se necesita ' + ${resultado.porcentajeAprobacion()} + '% para aprobar.'">detalle</p>
+                        <p th:if="${!resultado.aprobado()}">
+                            Repasa las lecciones relacionadas con las preguntas marcadas y vuelve a intentarlo.
+                        </p>
+                    </div>
+                </div>
+
+                <ol class="revision">
+                    <li th:each="r : ${resultado.revision()}" th:classappend="${r.correcta()} ? 'revision-bien' : 'revision-mal'">
+                        <span class="revision-icono" th:text="${r.correcta()} ? '✓' : '✗'">✓</span>
+                        <div>
+                            <strong th:text="${r.orden()} + '. ' + ${r.enunciado()}">Pregunta</strong>
+                            <p th:text="'Tu respuesta: ' + ${r.respuestaElegida()}">Tu respuesta</p>
+                            <p th:if="${!r.correcta() and r.respuestaCorrecta() != null}" class="revision-correcta"
+                               th:text="'Respuesta correcta: ' + ${r.respuestaCorrecta()}">Correcta</p>
+                        </div>
+                    </li>
+                </ol>
+
+                <div class="leccion-navegacion">
+                    <a th:href="@{/curso/{a}(a=${resultado.asignacionId()})}" class="ruta-enlace">← Volver a la ruta</a>
+                    <a th:if="${!resultado.aprobado()}"
+                       th:href="@{/curso/{a}/evaluacion(a=${resultado.asignacionId()})}"
+                       class="admin-button ruta-boton-principal">Volver a intentar</a>
+                    <a th:if="${resultado.aprobado()}" th:href="@{/mis-capacitaciones}"
+                       class="admin-button ruta-boton-principal">Mis capacitaciones</a>
+                </div>
+
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

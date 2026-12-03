@@ -56,7 +56,8 @@ class AsignacionServiceTest {
 
         servicio = new AsignacionService(
                 asignacionRepository, usuarioRepository, cursoRepository,
-                mock(EvaluacionRepository.class), eventos);
+                mock(EvaluacionRepository.class), eventos,
+                mock(RutaAprendizajeService.class));
 
         estudiante = usuario(10, "ana@empresa.com", "empleado");
         otroEstudiante = usuario(11, "luis@empresa.com", "empleado");
@@ -175,5 +176,48 @@ class AsignacionServiceTest {
         assertEquals("ana@empresa.com", evento.getValue().correo());
         assertEquals("el curso", evento.getValue().tipo());
         assertEquals("Phishing y correo seguro", evento.getValue().titulo());
+    }
+
+    private Curso cursoActivo(int id, String titulo) {
+        Curso curso = new Curso();
+        curso.setId(id);
+        curso.setTitulo(titulo);
+        curso.setEstado(Curso.EstadoCurso.activo);
+        when(cursoRepository.findById(id)).thenReturn(Optional.of(curso));
+        return curso;
+    }
+
+    @Test
+    @DisplayName("Asigna varios cursos a la vez, sin evaluación aparte, y omite los que ya tenía")
+    void asignaVariosCursos() {
+        iniciarSesion(admin);
+        cursoActivo(1, "Fundamentos");
+        cursoActivo(2, "Contraseñas");
+        cursoActivo(3, "Phishing");
+        when(asignacionRepository.existsByUsuario_IdAndCurso_Id(estudiante.getId(), 2)).thenReturn(true);
+
+        var resultado = servicio.asignarCursos(estudiante.getId(), List.of(1, 2, 3, 3));
+
+        assertEquals(List.of("Fundamentos", "Phishing"), resultado.asignados());
+        assertEquals(List.of("Contraseñas"), resultado.omitidos());
+
+        ArgumentCaptor<Asignacion> guardadas = ArgumentCaptor.forClass(Asignacion.class);
+        verify(asignacionRepository, org.mockito.Mockito.times(2)).save(guardadas.capture());
+        for (Asignacion a : guardadas.getAllValues()) {
+            assertEquals(Asignacion.Tipo.curso, a.getTipo());
+            assertEquals(null, a.getEvaluacion());
+        }
+    }
+
+    @Test
+    @DisplayName("Sin cursos seleccionados no se asigna nada")
+    void sinCursosSeleccionados() {
+        iniciarSesion(admin);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.asignarCursos(estudiante.getId(), List.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.asignarCursos(estudiante.getId(), null));
+        verify(asignacionRepository, never()).save(any());
     }
 }
