@@ -30,8 +30,8 @@ import java.util.stream.Collectors;
  * persistidos. No inventa cifras: si no hay registros, los
  * indicadores quedan en cero.
  *
- * Los resultados de evaluaciones (notas) no se reportan porque
- * todavia no existe una tabla de resultados en la base de datos.
+ * Los resultados de evaluaciones (notas de intentos_evaluacion) se
+ * reportan en ResultadoService (pantallas Vaadin de resultados y estadisticas).
  */
 @Service
 @Transactional(readOnly = true)

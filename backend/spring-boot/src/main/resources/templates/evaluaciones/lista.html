@@ -21,7 +21,12 @@
                         <h2>Evaluaciones</h2>
                         <p>Administra las evaluaciones de cada curso y su porcentaje de aprobación.</p>
                     </div>
-                    <a th:href="@{/evaluaciones/nueva}" class="admin-button">+ Nueva evaluación</a>
+                    <div class="table-actions">
+                        <!-- Pantallas Vaadin del módulo de resultados y reportes -->
+                        <a th:href="@{/vaadin/resultados}" class="link-action">Resultados</a>
+                        <a th:href="@{/vaadin/estadisticas}" class="link-action">Estadísticas</a>
+                        <a th:href="@{/evaluaciones/nueva}" class="admin-button">+ Nueva evaluación</a>
+                    </div>
                 </div>
 
                 <form th:action="@{/evaluaciones}" method="get" class="users-toolbar">
@@ -70,6 +75,7 @@
                                     </td>
                                     <td class="table-actions">
                                         <a th:href="@{/evaluaciones/editar/{id}(id=${e.id()})}" class="link-action">Editar</a>
+                                        <a th:href="@{/vaadin/preguntas/{id}(id=${e.id()})}" class="link-action">Preguntas</a>
                                         <form th:action="@{/evaluaciones/{id}/estado(id=${e.id()})}" method="post">
                                             <input type="hidden" name="estado"
                                                 th:value="${e.estado().name() == 'activo'} ? 'inactivo' : 'activo'">
