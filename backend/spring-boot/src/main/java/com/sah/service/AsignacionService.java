@@ -1,6 +1,8 @@
 
 package com.sah.service;
 
+import com.sah.dto.CursoAsignableDTO;
+import com.sah.dto.ResultadoAsignacionMultipleDTO;
 import com.sah.exception.AccesoDenegadoException;
 import com.sah.exception.RecursoNoEncontradoException;
 import com.sah.model.Asignacion;
@@ -32,19 +34,22 @@ public class AsignacionService {
     private final CursoRepository cursoRepository;
     private final EvaluacionRepository evaluacionRepository;
     private final ApplicationEventPublisher eventos;
+    private final RutaAprendizajeService rutaAprendizajeService;
 
     public AsignacionService(
             AsignacionRepository asignacionRepository,
             UsuarioRepository usuarioRepository,
             CursoRepository cursoRepository,
             EvaluacionRepository evaluacionRepository,
-            ApplicationEventPublisher eventos) {
+            ApplicationEventPublisher eventos,
+            RutaAprendizajeService rutaAprendizajeService) {
 
         this.asignacionRepository = asignacionRepository;
         this.usuarioRepository = usuarioRepository;
         this.cursoRepository = cursoRepository;
         this.evaluacionRepository = evaluacionRepository;
         this.eventos = eventos;
+        this.rutaAprendizajeService = rutaAprendizajeService;
     }
 
     // CONSULTAR ASIGNACIONES SEGUN EL ROL
@@ -271,6 +276,67 @@ public class AsignacionService {
         return guardada;
     }
 
+    // ASIGNAR VARIOS CURSOS A LA VEZ (pagina web)
+
+    /**
+     * Asigna al estudiante todos los cursos elegidos en una sola operación.
+     * Cada curso lleva su propia evaluación final dentro de la ruta de
+     * aprendizaje, así que no se elige una evaluación aparte y no es posible
+     * combinar un curso con la evaluación de otro.
+     *
+     * Los cursos que el estudiante ya tiene se omiten (no se duplican).
+     * Si un curso no es válido (no existe o está inactivo) no se guarda
+     * ninguno: la transacción se revierte completa.
+     */
+    @Transactional
+    public ResultadoAsignacionMultipleDTO asignarCursos(Integer usuarioId, List<Integer> cursoIds) {
+
+        if (usuarioId == null) {
+            throw new IllegalArgumentException("Selecciona el estudiante.");
+        }
+
+        List<Integer> elegidos = cursoIds == null ? List.of()
+                : cursoIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+
+        if (elegidos.isEmpty()) {
+            throw new IllegalArgumentException("Selecciona al menos un curso.");
+        }
+
+        List<String> asignados = new java.util.ArrayList<>();
+        List<String> omitidos = new java.util.ArrayList<>();
+
+        for (Integer cursoId : elegidos) {
+            if (asignacionRepository.existsByUsuario_IdAndCurso_Id(usuarioId, cursoId)) {
+                omitidos.add(cursoRepository.findById(cursoId)
+                        .map(Curso::getTitulo).orElse("Curso " + cursoId));
+                continue;
+            }
+            Asignacion creada = crearAsignacion(usuarioId, cursoId, null, Asignacion.Tipo.curso);
+            asignados.add(creada.getCurso().getTitulo());
+        }
+
+        return new ResultadoAsignacionMultipleDTO(asignados, omitidos);
+    }
+
+    /** Cursos activos con el título de su evaluación final, para el formulario. */
+    public List<CursoAsignableDTO> cursosAsignablesConEvaluacion() {
+
+        java.util.Map<Integer, String> evaluacionPorCurso = new java.util.HashMap<>();
+        evaluacionRepository.findAll().stream()
+                .filter(e -> e.getEstado() == Evaluacion.EstadoEvaluacion.activo)
+                .sorted(java.util.Comparator.comparing(Evaluacion::getId))
+                .forEach(e -> evaluacionPorCurso.putIfAbsent(e.getCursoId(), e.getTitulo()));
+
+        return cursosAsignables().stream()
+                .map(c -> new CursoAsignableDTO(
+                        c.getId(),
+                        c.getTitulo(),
+                        c.getNivelDificultad() == null ? null : c.getNivelDificultad().name(),
+                        c.getDuracion(),
+                        evaluacionPorCurso.get(c.getId())))
+                .toList();
+    }
+
     // FILTRAR ASIGNACIONES (pagina web)
 
     /** Asignaciones visibles para el rol actual, filtradas por estado y tipo (null = todos). */
@@ -335,6 +401,8 @@ public class AsignacionService {
      *   para no revelar qué ids hay.
      * - El estado avanza de uno en uno: pendiente -> progreso -> completado.
      *   No se puede retroceder ni modificar una capacitación completada.
+     * - Si la capacitación tiene ruta de aprendizaje (lecciones o evaluación),
+     *   solo se completa recorriéndola (RutaAprendizajeService), no a mano.
      */
     @Transactional
     public Asignacion registrarAvance(Integer asignacionId, Asignacion.Estado nuevoEstado) {
@@ -368,6 +436,13 @@ public class AsignacionService {
         if (nuevoEstado.ordinal() > estadoActual.ordinal() + 1) {
             throw new IllegalArgumentException(
                     "Primero debes iniciar la capacitación.");
+        }
+
+        if (nuevoEstado == Asignacion.Estado.completado
+                && rutaAprendizajeService.tieneRuta(asignacion)) {
+            throw new IllegalArgumentException(
+                    "Esta capacitación se completa terminando sus lecciones"
+                            + " y aprobando la evaluación final.");
         }
 
         asignacion.setEstado(nuevoEstado);

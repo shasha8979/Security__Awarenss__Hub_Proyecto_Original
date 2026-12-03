@@ -25,7 +25,7 @@ Posteriormente, la plataforma podrá evolucionar con funcionalidades como cursos
 
 ## ☕ Versión Spring Boot (`backend/spring-boot`)
 
-La migración a **Java 21 + Spring Boot 4** (API REST + páginas Thymeleaf con el CSS del frontend + MariaDB) reemplaza al backend PHP.
+La migración a **Java 25 + Spring Boot 4** (API REST + páginas Thymeleaf con el CSS del frontend + MariaDB) reemplaza al backend PHP.
 
 | Módulo | Qué permite |
 |---|---|
@@ -40,6 +40,7 @@ La migración a **Java 21 + Spring Boot 4** (API REST + páginas Thymeleaf con e
 # Importar en phpMyAdmin, en orden:
 #   database/security_awareness_hub.sql
 #   database/migracion_001_roles_empresas_asignaciones.sql
+#   database/migracion_002_ruta_aprendizaje.sql   (ruta de Phishing)
 #   database/crear_usuario_app.sql        (cambia antes la clave)
 cd backend\spring-boot
 copy .env.example .env                  # escribe DB_PASSWORD

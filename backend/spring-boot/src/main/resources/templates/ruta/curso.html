@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<!-- Ruta de aprendizaje de una capacitación: progreso, módulos, lecciones y evaluación final -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: cabeza(${ruta.titulo()}, 'ruta-aprendizaje.css')}"></head>
+<body>
+<div class="admin-layout">
+
+    <aside th:replace="~{fragments/layout :: barraLateral('mis-capacitaciones')}"></aside>
+
+    <main class="admin-main">
+        <header th:replace="~{fragments/layout :: barraSuperior('Ruta de aprendizaje')}"></header>
+
+        <section class="admin-content">
+            <div class="admin-view ruta">
+
+                <div th:replace="~{fragments/layout :: mensajes}"></div>
+
+                <a th:href="@{/mis-capacitaciones}" class="ruta-volver">← Mis capacitaciones</a>
+
+                <!-- Encabezado con progreso -->
+                <div class="ruta-hero">
+                    <div class="ruta-hero-texto">
+                        <span class="section-label"
+                              th:text="${ruta.tipo() == 'curso'} ? 'RUTA DE APRENDIZAJE' : 'EVALUACIÓN'">RUTA</span>
+                        <h2 th:text="${ruta.titulo()}">Curso</h2>
+                        <p th:text="${ruta.descripcion()}">Descripción</p>
+                        <div class="ruta-datos">
+                            <span th:if="${ruta.duracionHoras() != null}"
+                                  th:text="${ruta.duracionHoras()} + ' h'">2 h</span>
+                            <span th:if="${!#lists.isEmpty(ruta.modulos())}"
+                                  th:text="${#lists.size(ruta.modulos())} + ' módulos · ' + ${ruta.totalLecciones()} + ' lecciones'">módulos</span>
+                            <span th:if="${ruta.evaluacion() != null}"
+                                  th:text="'Aprobación ' + ${ruta.evaluacion().porcentajeAprobacion()} + '%'">70%</span>
+                        </div>
+                    </div>
+
+                    <div class="ruta-progreso">
+                        <div class="ruta-progreso-cabecera">
+                            <span>PROGRESO</span>
+                            <strong th:text="${ruta.porcentaje()} + '%'">0%</strong>
+                        </div>
+                        <div class="ruta-barra">
+                            <div class="ruta-barra-valor" th:style="'width:' + ${ruta.porcentaje()} + '%'"></div>
+                        </div>
+                        <p th:if="${ruta.totalLecciones() > 0}"
+                           th:text="${ruta.leccionesCompletadas()} + ' de ' + ${ruta.totalLecciones()} + ' lecciones terminadas'">0 de 0</p>
+
+                        <span th:if="${ruta.completada()}" class="ruta-sello">✓ Capacitación completada</span>
+
+                        <a th:if="${!ruta.completada() and ruta.siguienteLeccionId() != null}"
+                           th:href="@{/curso/{a}/leccion/{l}(a=${ruta.asignacionId()}, l=${ruta.siguienteLeccionId()})}"
+                           class="admin-button ruta-boton-principal"
+                           th:text="${ruta.leccionesCompletadas() == 0} ? 'Comenzar →' : 'Continuar →'">Continuar</a>
+
+                        <a th:if="${!ruta.completada() and ruta.siguienteLeccionId() == null and ruta.evaluacion() != null}"
+                           th:href="@{/curso/{a}/evaluacion(a=${ruta.asignacionId()})}"
+                           class="admin-button ruta-boton-principal">Presentar evaluación →</a>
+                    </div>
+                </div>
+
+                <!-- Capacitación sin contenido cargado: avance manual (como antes) -->
+                <div th:if="${ruta.sinContenido()}" class="dashboard-card ruta-sin-contenido">
+                    <p>Esta capacitación todavía no tiene lecciones en la plataforma.
+                        Marca tu avance a medida que la realizas.</p>
+                    <form th:if="${ruta.estadoAsignacion() == 'pendiente'}"
+                          th:action="@{/mis-capacitaciones/{id}/avance(id=${ruta.asignacionId()})}" method="post">
+                        <input type="hidden" name="estado" value="progreso">
+                        <button type="submit" class="admin-button">Iniciar</button>
+                    </form>
+                    <form th:if="${ruta.estadoAsignacion() == 'progreso'}"
+                          th:action="@{/mis-capacitaciones/{id}/avance(id=${ruta.asignacionId()})}" method="post">
+                        <input type="hidden" name="estado" value="completado">
+                        <button type="submit" class="admin-button">Completar</button>
+                    </form>
+                </div>
+
+                <!-- Módulos -->
+                <ol class="ruta-modulos">
+                    <li th:each="m : ${ruta.modulos()}" class="ruta-modulo"
+                        th:classappend="'modulo-' + ${m.estado()}">
+
+                        <div class="ruta-modulo-cabecera">
+                            <span class="ruta-modulo-numero" th:text="${#numbers.formatInteger(m.orden(), 2)}">01</span>
+                            <div>
+                                <span class="ruta-modulo-estado"
+                                      th:text="${m.estado() == 'completado'} ? 'COMPLETADO' : (${m.estado() == 'actual'} ? 'EN CURSO' : 'BLOQUEADO')">EN CURSO</span>
+                                <h3 th:text="${m.titulo()}">Módulo</h3>
+                                <p th:text="${m.descripcion()}">Descripción</p>
+                            </div>
+                            <span class="ruta-modulo-conteo"
+                                  th:text="${m.completadas()} + '/' + ${#lists.size(m.lecciones())}">0/3</span>
+                        </div>
+
+                        <ul class="ruta-lecciones">
+                            <li th:each="l : ${m.lecciones()}" th:classappend="'leccion-' + ${l.estado()}">
+                                <span class="ruta-leccion-icono"
+                                      th:text="${l.estado() == 'completada'} ? '✓' : (${l.estado() == 'disponible'} ? '▶' : '🔒')">▶</span>
+                                <a th:if="${l.estado() != 'bloqueada'}"
+                                   th:href="@{/curso/{a}/leccion/{id}(a=${ruta.asignacionId()}, id=${l.id()})}"
+                                   th:text="${l.titulo()}">Lección</a>
+                                <span th:if="${l.estado() == 'bloqueada'}" th:text="${l.titulo()}">Lección</span>
+                                <small th:text="${l.minutos()} + ' min'">5 min</small>
+                            </li>
+                        </ul>
+                    </li>
+                </ol>
+
+                <!-- Evaluación final -->
+                <div th:if="${ruta.evaluacion() != null}" class="ruta-evaluacion"
+                     th:with="ev=${ruta.evaluacion()}"
+                     th:classappend="${ev.aprobada()} ? 'evaluacion-aprobada' : (${ev.disponible()} ? 'evaluacion-disponible' : 'evaluacion-bloqueada')">
+                    <div class="ruta-evaluacion-icono" th:text="${ev.aprobada()} ? '★' : (${ev.disponible()} ? '✎' : '🔒')">✎</div>
+                    <div class="ruta-evaluacion-texto">
+                        <span class="section-label">EVALUACIÓN FINAL</span>
+                        <h3 th:text="${ev.titulo()}">Evaluación</h3>
+                        <p th:text="${ev.descripcion()}">Descripción</p>
+                        <div class="ruta-datos">
+                            <span th:text="${ev.numeroPreguntas()} + ' preguntas'">10 preguntas</span>
+                            <span th:text="'Aprobación ' + ${ev.porcentajeAprobacion()} + '%'">80%</span>
+                            <span th:if="${ev.intentos() > 0}"
+                                  th:text="${ev.intentos()} + ' intento(s) · mejor nota ' + ${ev.mejorPuntaje()} + '%'">intentos</span>
+                        </div>
+                    </div>
+                    <div>
+                        <span th:if="${ev.aprobada()}" class="ruta-sello">✓ Aprobada</span>
+                        <a th:if="${!ev.aprobada() and ev.disponible()}"
+                           th:href="@{/curso/{a}/evaluacion(a=${ruta.asignacionId()})}" class="admin-button"
+                           th:text="${ev.intentos() > 0} ? 'Volver a intentar' : 'Presentar'">Presentar</a>
+                        <small th:if="${!ev.disponible()}">Termina todas las lecciones para habilitarla.</small>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>
