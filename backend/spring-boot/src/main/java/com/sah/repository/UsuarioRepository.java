@@ -21,6 +21,11 @@ public interface UsuarioRepository
     // Buscar usuario por correo (inicio de sesión)
     Optional<Usuario> findByCorreo(String correo);
 
+    // Usuario de la sesión con su empresa ya cargada: las vistas Vaadin
+    // leen la empresa fuera de la transacción (relación LAZY)
+    @EntityGraph(attributePaths = {"empresa"})
+    Optional<Usuario> findConEmpresaByCorreo(String correo);
+
     // Datos iniciales: saber si existe un administrador activo
     boolean existsByRolAndEstado(String rol, String estado);
 

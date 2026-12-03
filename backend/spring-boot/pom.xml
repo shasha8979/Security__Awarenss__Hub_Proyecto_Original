@@ -21,22 +21,37 @@
 
     <properties>
         <java.version>21</java.version>
-        <!-- Carpeta del frontend original: su CSS se usa tal cual en las vistas Java -->
+        <vaadin.version>25.3.5</vaadin.version>
+        <!-- Carpeta frontend/: CSS de las vistas Java y páginas públicas -->
         <frontend.dir>${project.basedir}/../../frontend</frontend.dir>
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.vaadin</groupId>
+                <artifactId>vaadin-bom</artifactId>
+                <version>${vaadin.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
 
-        <!-- Web MVC: API REST (@RestController) y páginas (@Controller) -->
+        <!-- Interfaz web en Java (Vaadin): cada pantalla es una clase .java;
+             incluye Spring Web MVC para la API REST (@RestController) -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc</artifactId>
+            <groupId>com.vaadin</groupId>
+            <artifactId>vaadin-spring-boot-starter</artifactId>
         </dependency>
 
-        <!-- Vistas HTML con Thymeleaf (ejercicio Gestor de Tareas) -->
+        <!-- Servidor de desarrollo Vaadin -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+            <groupId>com.vaadin</groupId>
+            <artifactId>vaadin-dev</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- Persistencia -->
@@ -103,13 +118,12 @@
     <build>
 
         <!--
-            Además de src/main/resources, se copian a static/ los CSS e
-            imágenes del frontend original. Así las vistas Thymeleaf usan
-            exactamente los mismos archivos (una sola fuente de estilos):
-              frontend/Interface_Administrador/css -> /admin/css/
-              frontend/authentication/css          -> /auth/css/
-              frontend/authentication/assets       -> /auth/assets/
-              frontend/Landing_Page                -> /landing/ (página pública y curso)
+            Organización: el backend solo tiene Java. Todo lo visual vive
+            en frontend/ y Maven lo copia al compilar:
+              frontend/Interface_Administrador/css/sah.css -> /styles/sah.css
+                  (tema y diseño responsive de las vistas Java de Vaadin)
+              frontend/Landing_Page                        -> /landing/
+                  (página pública y contenido del curso, HTML + CSS)
         -->
         <resources>
             <resource>
@@ -117,22 +131,17 @@
             </resource>
             <resource>
                 <directory>${frontend.dir}/Interface_Administrador/css</directory>
-                <targetPath>static/admin/css</targetPath>
-            </resource>
-            <resource>
-                <directory>${frontend.dir}/authentication/css</directory>
-                <targetPath>static/auth/css</targetPath>
-            </resource>
-            <resource>
-                <directory>${frontend.dir}/authentication/assets</directory>
-                <targetPath>static/auth/assets</targetPath>
+                <targetPath>META-INF/resources/styles</targetPath>
+                <includes>
+                    <include>sah.css</include>
+                </includes>
             </resource>
             <resource>
                 <directory>${frontend.dir}/Landing_Page</directory>
-                <targetPath>static/landing</targetPath>
+                <targetPath>META-INF/resources/landing</targetPath>
                 <excludes>
-                    <exclude>text.txt</exclude>
-                    <exclude>Page_Readme.png</exclude>
+                    <!-- Imagen del README del repositorio: no la usa la app -->
+                    <exclude>**/Page_Readme.png</exclude>
                 </excludes>
             </resource>
         </resources>

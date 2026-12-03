@@ -13,7 +13,10 @@ public record AsignacionResponseDTO(
         Integer estudianteId,
         String estudiante,
         Asignacion.Estado estado,
-        LocalDateTime fechaAsignacion
+        LocalDateTime fechaAsignacion,
+        // Solo evaluaciones: nota de 0 a 100 y si aprobó (null sin nota)
+        Integer calificacion,
+        Boolean aprobada
 ) {
 
     public static AsignacionResponseDTO desde(Asignacion asignacion) {
@@ -28,7 +31,9 @@ public record AsignacionResponseDTO(
                 asignacion.getUsuario().getId(),
                 asignacion.getUsuario().getNombres() + " " + asignacion.getUsuario().getApellidos(),
                 asignacion.getEstado(),
-                asignacion.getFechaAsignacion()
+                asignacion.getFechaAsignacion(),
+                asignacion.getCalificacion(),
+                asignacion.aprobo()
         );
     }
 }

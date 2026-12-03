@@ -271,7 +271,7 @@ public class AsignacionService {
         return guardada;
     }
 
-    // FILTRAR ASIGNACIONES (pagina web)
+    // FILTRAR ASIGNACIONES (pantalla de asignaciones)
 
     /** Asignaciones visibles para el rol actual, filtradas por estado y tipo (null = todos). */
     public List<Asignacion> listarAsignaciones(Asignacion.Estado estado, Asignacion.Tipo tipo) {
@@ -373,6 +373,66 @@ public class AsignacionService {
         asignacion.setEstado(nuevoEstado);
 
         return asignacionRepository.save(asignacion);
+    }
+
+    // CALIFICAR UNA EVALUACION
+
+    /**
+     * Registra (o corrige) la nota de una evaluación completada.
+     *
+     * Reglas:
+     * - Califica el administrador del sistema (cualquier estudiante) o el
+     *   administrador de empresa (solo estudiantes de su empresa; las
+     *   demás asignaciones responden "no existe" para no revelar ids).
+     *   El estudiante nunca se califica a sí mismo.
+     * - Solo evaluaciones, y solo cuando el estudiante ya la completó.
+     * - Nota entera de 0 a 100. Aprueba si alcanza el porcentaje de
+     *   aprobación de la evaluación (Asignacion#aprobo).
+     */
+    @Transactional
+    public Asignacion calificar(Integer asignacionId, Integer calificacion) {
+
+        Usuario actual = obtenerUsuarioActual();
+        String rol = actual.getRol();
+
+        boolean esAdmin = "admin".equalsIgnoreCase(rol);
+        boolean esAdminEmpresa = "admin_empresa".equalsIgnoreCase(rol);
+
+        if (!esAdmin && !esAdminEmpresa) {
+            throw new AccesoDenegadoException(
+                    "Solo el administrador o el administrador de empresa califican evaluaciones.");
+        }
+
+        if (calificacion == null || calificacion < 0 || calificacion > 100) {
+            throw new IllegalArgumentException(
+                    "La calificación debe ser un número entero entre 0 y 100.");
+        }
+
+        Asignacion asignacion = asignacionRepository.findById(asignacionId)
+                .filter(a -> esAdmin || mismaEmpresa(actual, a.getUsuario()))
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "No existe una asignación con id " + asignacionId + "."));
+
+        if (asignacion.getTipo() != Asignacion.Tipo.evaluacion) {
+            throw new IllegalArgumentException(
+                    "Solo las evaluaciones llevan calificación; los cursos se miden por su avance.");
+        }
+
+        if (asignacion.getEstado() != Asignacion.Estado.completado) {
+            throw new IllegalArgumentException(
+                    "El estudiante debe completar la evaluación antes de calificarla.");
+        }
+
+        asignacion.setCalificacion(calificacion);
+
+        return asignacionRepository.save(asignacion);
+    }
+
+    private static boolean mismaEmpresa(Usuario administrador, Usuario estudiante) {
+        return administrador.getEmpresa() != null
+                && estudiante != null
+                && estudiante.getEmpresa() != null
+                && administrador.getEmpresa().getId().equals(estudiante.getEmpresa().getId());
     }
 
     // OBTENER USUARIO AUTENTICADO

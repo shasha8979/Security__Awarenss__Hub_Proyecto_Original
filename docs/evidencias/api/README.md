@@ -12,15 +12,23 @@ Base: `http://localhost:8080/api` — autenticación **HTTP Basic** (usuario = c
 | `/cursos` | autenticado | autenticado | admin | admin | admin | 405 |
 | `/evaluaciones` (`?cursoId=`) | autenticado | autenticado | admin | admin | admin | 405 |
 | `/empresas` | admin | admin | admin | admin | admin | 405 |
-| `/usuarios` (`?rol=`) | admin | admin | admin | admin | admin | 405 |
+| `/usuarios` (`?rol=`) | admin | admin | admin (no estudiantes: 403) | admin | admin | 405 |
+| `/estudiantes` | admin_empresa (los de su empresa) | — | admin_empresa (201, en su empresa; `password` opcional: sin ella llega una temporal por correo) | — | — | — |
+
+**Solo el administrador de empresa crea estudiantes** (decisión D23). La empresa
+se toma de su cuenta, no del cuerpo. Cualquier otro rol, incluido el administrador
+del sistema, recibe 403 en `POST /estudiantes`, en `POST /usuarios` con rol
+`empleado` y en la carga CSV con estudiantes.
 
 Rutas adicionales:
 
 | Ruta | Método | Quién | Respuesta |
 |---|---|---|---|
-| `/usuarios/carga-csv` | POST (multipart, campo `archivo`) | admin | 200 con resumen (`totalFilas`, `creados`, `rechazados`, `errores` por línea); 400 si el archivo no es válido; 413 si pasa de 2 MB; 415 si no es multipart |
+| `/usuarios/carga-csv` | POST (multipart, campo `archivo`) | admin | Carga administradores de empresa ([`administradores-ejemplo.csv`](administradores-ejemplo.csv)). 200 con resumen (`totalFilas`, `creados`, `rechazados`, `errores` por línea); **403 si el archivo trae estudiantes**; 400 si el archivo no es válido; 413 si pasa de 2 MB; 415 si no es multipart |
+| `/estudiantes/carga-csv` | POST (multipart, campo `archivo`) | admin_empresa | Carga estudiantes de su empresa ([`estudiantes-ejemplo.csv`](estudiantes-ejemplo.csv), basta `nombres;apellidos;correo`). Mismas respuestas |
 | `/asignaciones` | GET | autenticado | 200: todas (admin), las de su empresa (admin_empresa) o las propias (estudiante) |
 | `/asignaciones/{id}/avance` | PATCH `{"estado":"progreso"}` | estudiante | 200; 400 si salta o retrocede de estado; 403 otro rol; 404 asignación ajena o inexistente |
+| `/asignaciones/{id}/calificacion` | PATCH `{"calificacion":85}` | admin, admin_empresa | 200 con `calificacion` y `aprobada`; 400 si es un curso, si la evaluación no está completada o si la nota sale de 0-100; 403 estudiante (no se califica a sí mismo); 404 asignación de otra empresa o inexistente |
 
 Detalle de la Sesión 8: [`../sesion-8-correo-csv.md`](../sesion-8-correo-csv.md).
 
@@ -62,7 +70,7 @@ Todas las respuestas de error usan el mismo formato:
 
 ```
 Controller (com.sah.controller.api) → HTTP ⇄ DTO, @Valid, códigos de respuesta
-Service    (com.sah.service)     → reglas de negocio (las mismas que usan las páginas Thymeleaf)
+Service    (com.sah.service)     → reglas de negocio (las mismas que usan las pantallas Vaadin)
 Repository (com.sah.repository)  → Spring Data JPA → MariaDB
 DTO        (com.sah.dto)         → entrada validada / salida sin datos sensibles
 Exception  (com.sah.exception)   → ManejadorGlobalErrores (@RestControllerAdvice)
@@ -77,9 +85,13 @@ Con la aplicación en marcha, desde la raíz del repositorio en **Git Bash**:
 
 ```bash
 bash docs/evidencias/api/probar-api-cursos.sh 'CONTRASEÑA_ADMIN'   # 21 pruebas
-bash docs/evidencias/api/probar-api-sah.sh    'CONTRASEÑA_ADMIN'   # 46 pruebas (43 al repetir)
-bash docs/evidencias/api/probar-api-csv.sh    'CONTRASEÑA_ADMIN'   # 8 pruebas (carga CSV)
+bash docs/evidencias/api/probar-api-sah.sh    'CONTRASEÑA_ADMIN'   # 52 pruebas (47 al repetir)
+bash docs/evidencias/api/probar-api-csv.sh    'CONTRASEÑA_ADMIN'   # 12 pruebas (carga CSV de administradores y de estudiantes)
 ```
+
+Ejecuta `probar-api-sah.sh` antes que `probar-api-csv.sh`: crea la empresa de
+prueba (NIT 900765432-1) y su administrador `jefe.api@sah-pruebas.com`
+(clave `Jefe-Api-2026`), que es quien crea los estudiantes.
 
 Los scripts crean datos de prueba la primera vez y los reutilizan después
 (la API no borra registros). El estudiante de prueba
@@ -94,10 +106,16 @@ el código HTTP esperado.
 
 ## Pruebas automáticas (JUnit)
 
-`cd backend/spring-boot` y luego `.\mvnw.cmd clean test`: **49 pruebas, 0 fallos** (2026-11-27).
+`cd backend/spring-boot` y luego `.\mvnw.cmd clean test`: **61 pruebas, 0 fallos** (2026-12-03).
 Incluye pruebas de integración con MockMvc contra MariaDB y GreenMail (ver la Sesión 8).
 
-## Resultado de la última ejecución (2026-11-26)
+## Resultado de la última ejecución (2026-12-03, base creada con `database/security_awareness_hub.sql`)
 
-- `probar-api-cursos.sh`: 21/21 correctas.
-- `probar-api-sah.sh`: 46/46 correctas (primera ejecución) y 43/43 (repetición).
+- `probar-api-cursos.sh`: 20/20 correctas (repetición).
+- `probar-api-sah.sh`: 47/47 correctas (repetición; la primera ejecución hace 52).
+- `probar-api-csv.sh`: 12/12 correctas.
+
+Hallazgo de esa ejecución: los 404, 405 y 415 de la API llegaban como 403,
+porque Spring los reenvía a `/error` y esa ruta exigía sesión. Se corrigió en
+`SecurityConfig` (`/error` público); las pruebas con MockMvc no lo detectan
+porque no hacen ese reenvío, por eso conviene correr también estos scripts.

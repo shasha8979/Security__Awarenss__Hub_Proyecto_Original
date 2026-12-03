@@ -2,6 +2,7 @@ package com.sah.controller.api;
 
 import com.sah.dto.AsignacionResponseDTO;
 import com.sah.dto.AvanceRequestDTO;
+import com.sah.dto.CalificacionRequestDTO;
 import com.sah.service.AsignacionService;
 
 import jakarta.validation.Valid;
@@ -23,6 +24,10 @@ import java.util.List;
  * |--------|---------------------------------|------------------|--------------------|
  * | GET    | /api/asignaciones               | cualquier rol    | 200 (según el rol) |
  * | PATCH  | /api/asignaciones/{id}/avance   | estudiante       | 200, 400, 403, 404 |
+ * | PATCH  | /api/asignaciones/{id}/calificacion | admin, admin_empresa | 200, 400, 403, 404 |
+ *
+ * La calificación (0 a 100) solo se registra en evaluaciones completadas;
+ * el administrador de empresa solo califica a estudiantes de su empresa.
  *
  * GET devuelve todas (admin), las de su empresa (admin_empresa) o las
  * propias (estudiante). Las reglas están en AsignacionService.
@@ -51,5 +56,14 @@ public class AsignacionController {
 
         return AsignacionResponseDTO.desde(
                 asignacionService.registrarAvance(id, datos.estado()));
+    }
+
+    @PatchMapping(value = "/{id}/calificacion", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AsignacionResponseDTO calificar(
+            @PathVariable Integer id,
+            @Valid @RequestBody CalificacionRequestDTO datos) {
+
+        return AsignacionResponseDTO.desde(
+                asignacionService.calificar(id, datos.calificacion()));
     }
 }

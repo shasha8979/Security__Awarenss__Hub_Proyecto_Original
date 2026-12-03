@@ -243,7 +243,7 @@
             "url": "http://localhost:8080/api/empresas",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Otra empresa\",\n  \"nit\": \"900123456-7\",\n  \"correo\": \"otra@empresa.test\",\n  \"tipo\": \"privada\"\n}"
+              "raw": "{\n  \"nombre\": \"Otra empresa\",\n  \"nit\": \"900765432-1\",\n  \"correo\": \"otra@empresa.test\",\n  \"tipo\": \"privada\"\n}"
             }
           }
         },
@@ -277,7 +277,7 @@
             "url": "http://localhost:8080/api/empresas/2",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"SecureCorp Pruebas API\",\n  \"nit\": \"900123456-7\",\n  \"correo\": \"seguridad@securecorp.test\",\n  \"telefono\": \"+57 601 555 0199\",\n  \"direccion\": \"Calle 100 # 10-20, Bogotá\",\n  \"tipo\": \"mixta\"\n}"
+              "raw": "{\n  \"nombre\": \"SecureCorp Pruebas API\",\n  \"nit\": \"900765432-1\",\n  \"correo\": \"seguridad@securecorp.test\",\n  \"telefono\": \"+57 601 555 0199\",\n  \"direccion\": \"Calle 100 # 10-20, Bogotá\",\n  \"tipo\": \"mixta\"\n}"
             }
           }
         },
@@ -309,6 +309,7 @@
     },
     {
       "name": "3 Usuarios y permisos",
+      "description": "Solo el administrador de empresa crea estudiantes (D23). Las peticiones de admin de empresa usan jefe.api@sah-pruebas.com / Jefe-Api-2026, que crea probar-api-sah.sh: ejecútalo antes.",
       "item": [
         {
           "name": "GET todos los usuarios, sin contraseñas (200)",
@@ -366,7 +367,7 @@
           }
         },
         {
-          "name": "POST estudiante sin empresa (400)",
+          "name": "Admin del sistema: POST estudiante por /usuarios (403, solo el admin de empresa crea estudiantes)",
           "request": {
             "method": "POST",
             "header": [
@@ -378,8 +379,79 @@
             "url": "http://localhost:8080/api/usuarios",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombres\": \"Sin\",\n  \"apellidos\": \"Empresa\",\n  \"correo\": \"sin.empresa@sah-pruebas.com\",\n  \"password\": \"ClaveSegura1\",\n  \"rol\": \"empleado\"\n}"
+              "raw": "{\n  \"nombres\": \"Colado\",\n  \"apellidos\": \"Admin\",\n  \"correo\": \"colado.admin@sah-pruebas.com\",\n  \"password\": \"ClaveSegura1\",\n  \"rol\": \"empleado\",\n  \"empresaId\": 1\n}"
             }
+          }
+        },
+        {
+          "name": "Admin del sistema: POST /estudiantes (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://localhost:8080/api/estudiantes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Colado\",\n  \"apellidos\": \"Admin\",\n  \"correo\": \"colado.admin@sah-pruebas.com\",\n  \"password\": \"ClaveSegura1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin de empresa: POST /estudiantes (201; rol empleado y SU empresa, aunque el cuerpo diga empresaId 1)",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "jefe.api@sah-pruebas.com",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "Jefe-Api-2026",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://localhost:8080/api/estudiantes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Estudiante\",\n  \"apellidos\": \"Postman\",\n  \"correo\": \"estudiante.postman@sah-pruebas.com\",\n  \"password\": \"Prueba-Api-2026\",\n  \"empresaId\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin de empresa: GET /estudiantes (200, solo los de su empresa)",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "jefe.api@sah-pruebas.com",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "Jefe-Api-2026",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": "http://localhost:8080/api/estudiantes"
           }
         },
         {
@@ -594,10 +666,59 @@
     },
     {
       "name": "5 Carga masiva CSV (Sesión 8)",
-      "description": "En Body > form-data, el campo archivo (tipo File) debe apuntar a docs/evidencias/api/usuarios-ejemplo.csv. Responde 200 con el resumen; las filas con error aparecen en errores con su número de línea.",
+      "description": "En Body > form-data, el campo archivo (tipo File) debe apuntar a docs/evidencias/api/administradores-ejemplo.csv (admin del sistema) o estudiantes-ejemplo.csv (admin de empresa). Responde 200 con el resumen; las filas con error aparecen en errores con su número de línea. El admin del sistema no puede cargar estudiantes (403).",
       "item": [
         {
-          "name": "POST CSV de ejemplo (200 con resumen y errores por línea)",
+          "name": "POST CSV de estudiantes como admin de empresa (200, quedan en su empresa)",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "jefe.api@sah-pruebas.com",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "Jefe-Api-2026",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": "http://localhost:8080/api/estudiantes/carga-csv",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "estudiantes-ejemplo.csv"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST CSV de estudiantes como admin del sistema (403)",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:8080/api/estudiantes/carga-csv",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "estudiantes-ejemplo.csv"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST CSV de administradores de empresa (200 con resumen y errores por línea)",
           "request": {
             "method": "POST",
             "url": "http://localhost:8080/api/usuarios/carga-csv",
@@ -607,7 +728,7 @@
                 {
                   "key": "archivo",
                   "type": "file",
-                  "src": "usuarios-ejemplo.csv"
+                  "src": "administradores-ejemplo.csv"
                 }
               ]
             }
@@ -627,7 +748,7 @@
                 {
                   "key": "archivo",
                   "type": "file",
-                  "src": "usuarios-ejemplo.csv"
+                  "src": "administradores-ejemplo.csv"
                 }
               ]
             }

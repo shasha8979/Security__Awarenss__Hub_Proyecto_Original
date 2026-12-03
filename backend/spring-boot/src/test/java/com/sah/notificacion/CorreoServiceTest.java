@@ -30,6 +30,9 @@ class CorreoServiceTest {
         sender.setHost("127.0.0.1");
         sender.setPort(ServerSetupTest.SMTP.getPort());
         sender.setDefaultEncoding("UTF-8");
+        // Igual que application.properties: sin búsqueda DNS del equipo (lenta)
+        sender.getJavaMailProperties().setProperty("mail.smtp.localhost", "localhost");
+        sender.getJavaMailProperties().setProperty("mail.from", "no-reply@sah.local");
         return sender;
     }
 
@@ -48,6 +51,29 @@ class CorreoServiceTest {
         String cuerpo = GreenMailUtil.getBody(recibidos[0]);
         assertTrue(cuerpo.contains("Clave1234567"));
         assertTrue(cuerpo.contains("ana@empresa.com"));
+    }
+
+    @Test
+    @DisplayName("Cuenta creada desde el formulario: llega con rol, empresa y enlace, SIN contraseña")
+    void enviaAvisoCuentaCreada() throws Exception {
+        CorreoService servicio = new CorreoService(
+                remitenteSmtp(), true, "no-reply@sah.local", "http://192.168.1.20:8080/");
+
+        assertTrue(servicio.enviarAvisoCuentaCreada(
+                "sofia@empresa.com", "Sofía", "Estudiante", "Empresa Demo S.A.S."));
+
+        MimeMessage[] recibidos = servidorSmtp.getReceivedMessages();
+        assertEquals(1, recibidos.length);
+        assertEquals("Tu cuenta en Security Awareness Hub fue creada", recibidos[0].getSubject());
+        assertEquals("sofia@empresa.com", recibidos[0].getAllRecipients()[0].toString());
+
+        String cuerpo = (String) recibidos[0].getContent();
+        assertTrue(cuerpo.contains("Usuario: sofia@empresa.com"));
+        assertTrue(cuerpo.contains("Rol: Estudiante"));
+        assertTrue(cuerpo.contains("Empresa: Empresa Demo S.A.S."));
+        assertTrue(cuerpo.contains("http://192.168.1.20:8080/login"));
+        assertTrue(cuerpo.contains("este correo no la incluye"));
+        assertFalse(cuerpo.contains("Contraseña temporal"));
     }
 
     @Test

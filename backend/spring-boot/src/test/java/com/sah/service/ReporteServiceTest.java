@@ -1,7 +1,10 @@
 package com.sah.service;
 
 import com.sah.dto.AvanceEstudianteDTO;
+import com.sah.dto.ResultadoEvaluacionDTO;
 import com.sah.model.Asignacion;
+import com.sah.model.Curso;
+import com.sah.model.Evaluacion;
 import com.sah.model.Usuario;
 import com.sah.repository.AsignacionRepository;
 import com.sah.repository.CursoRepository;
@@ -116,5 +119,58 @@ class ReporteServiceTest {
         verify(asignacionRepository).findByUsuario_Empresa_Id(3);
         verify(usuarioRepository, never()).findAll();
         verify(asignacionRepository, never()).findAll();
+    }
+
+    @Test
+    @DisplayName("Resultados por evaluación: promedio, aprobados, reprobados y sin calificar")
+    void resultadosPorEvaluacion() {
+        EvaluacionRepository evaluaciones = mock(EvaluacionRepository.class);
+        CursoRepository cursos = mock(CursoRepository.class);
+        ReporteService reportes = new ReporteService(mock(EmpresaRepository.class),
+                usuarioRepository, cursos, evaluaciones, asignacionRepository);
+
+        Curso curso = new Curso();
+        curso.setId(1);
+        curso.setTitulo("Phishing");
+        when(cursos.findAll()).thenReturn(List.of(curso));
+
+        Evaluacion evaluacion = new Evaluacion();
+        evaluacion.setId(5);
+        evaluacion.setCursoId(1);
+        evaluacion.setTitulo("Evaluación de phishing");
+        evaluacion.setPorcentajeAprobacion(70);
+        when(evaluaciones.findAll()).thenReturn(List.of(evaluacion));
+
+        Usuario ana = estudiante(1, "Ana", "Ruiz");
+        when(asignacionRepository.findAll()).thenReturn(List.of(
+                nota(ana, evaluacion, Asignacion.Estado.completado, 90),
+                nota(ana, evaluacion, Asignacion.Estado.completado, 70),
+                nota(ana, evaluacion, Asignacion.Estado.completado, 50),
+                nota(ana, evaluacion, Asignacion.Estado.completado, null),
+                nota(ana, evaluacion, Asignacion.Estado.progreso, null)
+        ));
+
+        ResultadoEvaluacionDTO fila = reportes.generarResultadosPorEvaluacion().get(0);
+
+        assertEquals("Phishing", fila.curso());
+        assertEquals(5, fila.asignadas());
+        assertEquals(4, fila.completadas());
+        assertEquals(3, fila.calificadas());
+        assertEquals(1, fila.sinCalificar());
+        assertEquals(70, fila.promedio());       // (90 + 70 + 50) / 3
+        assertEquals(2, fila.aprobados());       // 90 y 70 (el mínimo exacto aprueba)
+        assertEquals(1, fila.reprobados());
+        assertEquals(67, fila.porcentajeAprobados());
+    }
+
+    private Asignacion nota(Usuario usuario, Evaluacion evaluacion,
+                            Asignacion.Estado estado, Integer calificacion) {
+        Asignacion a = new Asignacion();
+        a.setUsuario(usuario);
+        a.setTipo(Asignacion.Tipo.evaluacion);
+        a.setEvaluacion(evaluacion);
+        a.setEstado(estado);
+        a.setCalificacion(calificacion);
+        return a;
     }
 }

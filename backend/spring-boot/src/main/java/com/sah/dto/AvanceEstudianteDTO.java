@@ -11,7 +11,9 @@ public record AvanceEstudianteDTO(
         long asignaciones,
         long pendientes,
         long enProgreso,
-        long completadas
+        long completadas,
+        // Promedio de sus evaluaciones calificadas (null si no tiene notas)
+        Integer promedioCalificacion
 ) {
 
     public int porcentajeCompletado() {

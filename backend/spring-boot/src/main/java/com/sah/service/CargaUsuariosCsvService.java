@@ -3,6 +3,7 @@ package com.sah.service;
 import com.sah.dto.ErrorFilaDTO;
 import com.sah.dto.FilaUsuarioCsvDTO;
 import com.sah.dto.ResultadoCargaDTO;
+import com.sah.exception.AccesoDenegadoException;
 import com.sah.model.Empresa;
 import com.sah.model.Usuario;
 import com.sah.notificacion.UsuarioRegistradoEvento;
@@ -23,7 +24,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -40,11 +40,17 @@ import java.util.Set;
  * Formato (UTF-8, separador coma o punto y coma, primera linea = cabecera):
  * <pre>
  * nombres;apellidos;correo;nit_empresa;rol
- * Ana;Gómez;ana.gomez@empresa.com;900123456-1;empleado
+ * Ana;Gómez;ana.gomez@empresa.com;900123456-1;admin_empresa
  * </pre>
- * La columna rol es opcional (por defecto "empleado"). Solo se permiten
- * los roles empleado y admin_empresa: un CSV no puede crear administradores
- * del sistema.
+ * Dos usos:
+ * - cargar(): el administrador del sistema registra administradores de
+ *   empresa. Solo admite el rol admin_empresa; si el archivo trae algún
+ *   estudiante (rol "empleado", el valor por defecto si falta la columna
+ *   rol) se rechaza completo con 403 y no se guarda ninguna fila.
+ * - cargarEstudiantes(): el administrador de empresa registra estudiantes
+ *   de SU empresa. Basta con nombres;apellidos;correo: el rol siempre es
+ *   "empleado" y la empresa es la de su cuenta (si el archivo trae la
+ *   columna nit_empresa, debe ser el NIT de su empresa).
  *
  * Proceso:
  * 1. Se valida el archivo completo (formato y reglas) antes de guardar.
@@ -63,15 +69,11 @@ public class CargaUsuariosCsvService {
     private static final List<String> COLUMNAS_OBLIGATORIAS =
             List.of("nombres", "apellidos", "correo", "nit_empresa");
 
+    private static final List<String> COLUMNAS_ESTUDIANTES =
+            List.of("nombres", "apellidos", "correo");
+
     private static final List<String> ROLES_PERMITIDOS =
-            List.of("empleado", "admin_empresa");
-
-    // Sin caracteres que se confunden al leer (0/O, 1/l/I)
-    private static final String ALFABETO_CLAVE =
-            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-    private static final int LONGITUD_CLAVE = 12;
-
-    private final SecureRandom aleatorio = new SecureRandom();
+            List.of(UsuarioService.ROL_ADMIN_EMPRESA);
 
     private final UsuarioRepository usuarioRepository;
     private final EmpresaRepository empresaRepository;
@@ -96,8 +98,47 @@ public class CargaUsuariosCsvService {
         this.entityManager = entityManager;
     }
 
+    /** Carga del administrador del sistema: administradores de empresa. */
     @Transactional
     public ResultadoCargaDTO cargar(String nombreArchivo, InputStream contenido)
+            throws IOException {
+        return procesar(nombreArchivo, contenido, null);
+    }
+
+    /**
+     * Carga del administrador de empresa: estudiantes de SU empresa.
+     * Se comprueba en la base de datos que quien carga sea administrador
+     * de empresa activo y con empresa asignada; si no, 403.
+     *
+     * @param correoAdminEmpresa correo del usuario autenticado
+     */
+    @Transactional
+    public ResultadoCargaDTO cargarEstudiantes(
+            String nombreArchivo, InputStream contenido, String correoAdminEmpresa)
+            throws IOException {
+
+        Usuario admin = usuarioRepository.findConEmpresaByCorreo(correoAdminEmpresa)
+                .orElseThrow(() -> new AccesoDenegadoException(
+                        UsuarioService.SOLO_ADMIN_EMPRESA_CREA_ESTUDIANTES));
+
+        if (!UsuarioService.ROL_ADMIN_EMPRESA.equals(admin.getRol())
+                || !"activo".equals(admin.getEstado())) {
+            throw new AccesoDenegadoException(UsuarioService.SOLO_ADMIN_EMPRESA_CREA_ESTUDIANTES);
+        }
+        if (admin.getEmpresa() == null) {
+            throw new AccesoDenegadoException(
+                    "Tu cuenta no tiene una empresa asignada; no puedes crear estudiantes.");
+        }
+
+        return procesar(nombreArchivo, contenido, admin.getEmpresa());
+    }
+
+    /**
+     * @param empresaPropia null en la carga del administrador del sistema;
+     *                      la empresa del administrador en la de estudiantes
+     */
+    private ResultadoCargaDTO procesar(
+            String nombreArchivo, InputStream contenido, Empresa empresaPropia)
             throws IOException {
 
         if (nombreArchivo == null
@@ -113,7 +154,8 @@ public class CargaUsuariosCsvService {
         }
 
         char separador = lineas.get(0).indexOf(';') >= 0 ? ';' : ',';
-        Map<String, Integer> columnas = leerCabecera(lineas.get(0), separador);
+        Map<String, Integer> columnas = leerCabecera(lineas.get(0), separador,
+                empresaPropia == null ? COLUMNAS_OBLIGATORIAS : COLUMNAS_ESTUDIANTES);
 
         // Filas de datos con su numero de linea real (se omiten lineas vacias)
         List<Integer> numerosLinea = new ArrayList<>();
@@ -136,7 +178,15 @@ public class CargaUsuariosCsvService {
         // 1. Convertir cada linea en una fila
         List<FilaUsuarioCsvDTO> filas = new ArrayList<>();
         for (int numero : numerosLinea) {
-            filas.add(convertirFila(dividir(lineas.get(numero - 1), separador), columnas));
+            filas.add(convertirFila(
+                    dividir(lineas.get(numero - 1), separador), columnas, empresaPropia));
+        }
+
+        // En la carga del administrador del sistema, que NO puede crear
+        // estudiantes (solo el administrador de empresa): 403 y no se guarda nada
+        if (empresaPropia == null && filas.stream().anyMatch(f -> UsuarioService.ROL_ESTUDIANTE.equals(f.rol()))) {
+            throw new AccesoDenegadoException(UsuarioService.SOLO_ADMIN_EMPRESA_CREA_ESTUDIANTES
+                    + " Esta carga solo admite filas con rol admin_empresa.");
         }
 
         // Una sola consulta para saber que correos ya existen
@@ -162,7 +212,7 @@ public class CargaUsuariosCsvService {
             int numero = numerosLinea.get(i);
 
             String error = validarFila(
-                    fila, correosRegistrados, correosDelArchivo, empresasPorNit);
+                    fila, correosRegistrados, correosDelArchivo, empresasPorNit, empresaPropia);
 
             if (error != null) {
                 errores.add(new ErrorFilaDTO(numero, fila.correo(), error));
@@ -183,7 +233,7 @@ public class CargaUsuariosCsvService {
 
             // BCrypt es lento a proposito (~0,1 s por clave): se cifran
             // las claves del bloque en paralelo para no hacer esperar
-            List<String> claves = bloque.stream().map(u -> generarClave()).toList();
+            List<String> claves = bloque.stream().map(u -> ClaveTemporal.generar()).toList();
             List<String> hashes = claves.parallelStream()
                     .map(passwordEncoder::encode)
                     .toList();
@@ -191,6 +241,8 @@ public class CargaUsuariosCsvService {
             for (int j = 0; j < bloque.size(); j++) {
                 Usuario usuario = bloque.get(j);
                 usuario.setPassword(hashes.get(j));
+                // Al primer ingreso debe crear su contraseña personal
+                usuario.setDebeCambiarClave(true);
                 avisos.add(new UsuarioRegistradoEvento(
                         usuario.getCorreo(), usuario.getNombres(), claves.get(j)));
             }
@@ -213,7 +265,8 @@ public class CargaUsuariosCsvService {
             FilaUsuarioCsvDTO fila,
             Set<String> correosRegistrados,
             Set<String> correosDelArchivo,
-            Map<String, Optional<Empresa>> empresasPorNit) {
+            Map<String, Optional<Empresa>> empresasPorNit,
+            Empresa empresaPropia) {
 
         Set<ConstraintViolation<FilaUsuarioCsvDTO>> violaciones = validator.validate(fila);
         if (!violaciones.isEmpty()) {
@@ -224,8 +277,18 @@ public class CargaUsuariosCsvService {
                     .orElse("Fila no válida.");
         }
 
-        if (!ROLES_PERMITIDOS.contains(fila.rol())) {
-            return "El rol debe ser empleado o admin_empresa.";
+        if (empresaPropia == null && !ROLES_PERMITIDOS.contains(fila.rol())) {
+            return "El rol debe ser admin_empresa.";
+        }
+
+        if (empresaPropia != null) {
+            if (!UsuarioService.ROL_ESTUDIANTE.equals(fila.rol())) {
+                return "En esta carga solo se registran estudiantes (rol empleado).";
+            }
+            if (!empresaPropia.getNit().equals(fila.nitEmpresa())) {
+                return "Solo puedes registrar estudiantes de tu empresa (NIT "
+                        + empresaPropia.getNit() + ").";
+            }
         }
 
         String correo = fila.correo().toLowerCase(Locale.ROOT);
@@ -263,14 +326,6 @@ public class CargaUsuariosCsvService {
         return usuario;
     }
 
-    private String generarClave() {
-        StringBuilder clave = new StringBuilder(LONGITUD_CLAVE);
-        for (int i = 0; i < LONGITUD_CLAVE; i++) {
-            clave.append(ALFABETO_CLAVE.charAt(aleatorio.nextInt(ALFABETO_CLAVE.length())));
-        }
-        return clave.toString();
-    }
-
     // ---------- Lectura del archivo ----------
 
     private List<String> leerLineas(InputStream contenido) throws IOException {
@@ -287,7 +342,8 @@ public class CargaUsuariosCsvService {
         }
     }
 
-    private Map<String, Integer> leerCabecera(String linea, char separador) {
+    private Map<String, Integer> leerCabecera(
+            String linea, char separador, List<String> obligatorias) {
 
         List<String> nombres = dividir(linea, separador);
         Map<String, Integer> columnas = new HashMap<>();
@@ -296,25 +352,34 @@ public class CargaUsuariosCsvService {
             columnas.put(nombres.get(i).toLowerCase(Locale.ROOT), i);
         }
 
-        List<String> faltantes = COLUMNAS_OBLIGATORIAS.stream()
+        List<String> faltantes = obligatorias.stream()
                 .filter(columna -> !columnas.containsKey(columna))
                 .toList();
 
         if (!faltantes.isEmpty()) {
+            String esperado = obligatorias.contains("nit_empresa")
+                    ? "nombres, apellidos, correo, nit_empresa, rol."
+                    : "nombres, apellidos, correo (nit_empresa y rol son opcionales).";
             throw new IllegalArgumentException(
                     "Faltan columnas en la cabecera: " + String.join(", ", faltantes)
-                            + ". Se esperaba: nombres, apellidos, correo, nit_empresa, rol.");
+                            + ". Se esperaba: " + esperado);
         }
         return columnas;
     }
 
-    private FilaUsuarioCsvDTO convertirFila(List<String> valores, Map<String, Integer> columnas) {
+    private FilaUsuarioCsvDTO convertirFila(
+            List<String> valores, Map<String, Integer> columnas, Empresa empresaPropia) {
         String rol = valor(valores, columnas.get("rol"));
+        String nit = valor(valores, columnas.get("nit_empresa"));
+        // Carga del administrador de empresa: sin NIT, se usa el de su empresa
+        if (nit == null && empresaPropia != null) {
+            nit = empresaPropia.getNit();
+        }
         return new FilaUsuarioCsvDTO(
                 valor(valores, columnas.get("nombres")),
                 valor(valores, columnas.get("apellidos")),
                 valor(valores, columnas.get("correo")),
-                valor(valores, columnas.get("nit_empresa")),
+                nit,
                 rol == null || rol.isBlank() ? "empleado" : rol.toLowerCase(Locale.ROOT)
         );
     }

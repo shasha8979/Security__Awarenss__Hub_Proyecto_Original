@@ -35,6 +35,14 @@ public class Asignacion {
     @Column(nullable = false)
     private Estado estado = Estado.pendiente;
 
+    /**
+     * Nota de 0 a 100. Solo en evaluaciones completadas (lo valida
+     * AsignacionService#calificar y el CHECK de la base de datos);
+     * null mientras nadie la registre.
+     */
+    @Column(name = "calificacion")
+    private Integer calificacion;
+
     public enum Tipo {
         curso,
         evaluacion
@@ -110,5 +118,25 @@ public class Asignacion {
 
     public void setEstado(Estado estado) {
         this.estado = estado;
+    }
+
+    public Integer getCalificacion() {
+        return calificacion;
+    }
+
+    public void setCalificacion(Integer calificacion) {
+        this.calificacion = calificacion;
+    }
+
+    /**
+     * true si la nota alcanza el porcentaje de aprobación de la
+     * evaluación, false si no lo alcanza y null si aún no hay nota.
+     */
+    public Boolean aprobo() {
+        if (calificacion == null || evaluacion == null
+                || evaluacion.getPorcentajeAprobacion() == null) {
+            return null;
+        }
+        return calificacion >= evaluacion.getPorcentajeAprobacion();
     }
 }

@@ -1,0 +1,6 @@
+﻿nombres;apellidos;correo
+Marta;Sánchez;marta.csv@sah-pruebas.com
+Andrés;"Gil; Rojas";andres.csv@sah-pruebas.com
+;SinNombre;sin.nombre.est@sah-pruebas.com
+Pedro;Correo;correo-invalido-est
+Marta;Repetida;marta.csv@sah-pruebas.com

@@ -2204,3 +2204,92 @@ img {
     }
 
 }
+
+/* =========================================================
+   MENÚ COLAPSABLE EN CELULAR, SOLO CON CSS (sin JavaScript)
+   Antes el menú solo se ocultaba (display: none) y no había
+   forma de navegar en celular. La casilla .nav-check guarda si
+   está abierto; :checked lo muestra.
+   ========================================================= */
+
+.nav-check {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.nav-toggle {
+    display: none;
+}
+
+.nav-check:focus-visible + .nav-toggle {
+    outline: 2px solid #43e27c;
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+
+    .course-nav-container {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .nav-toggle {
+        order: 2;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        margin-left: auto;
+        border: 1px solid rgba(67, 226, 124, 0.35);
+        border-radius: 10px;
+        background: rgba(67, 226, 124, 0.08);
+        color: #43e27c;
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .course-user {
+        order: 1;
+    }
+
+    .nav-check:checked ~ .course-menu {
+        order: 3;
+        display: flex;
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        padding-bottom: 8px;
+    }
+
+    .course-menu a {
+        display: flex;
+        align-items: center;
+        min-height: 48px;
+        font-size: 15px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    a[class*="btn"],
+    a[class*="button"] {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 400px) {
+
+    .course-hero-left h1 {
+        font-size: 34px;
+        letter-spacing: -1px;
+    }
+
+    .user-info {
+        display: none;
+    }
+}

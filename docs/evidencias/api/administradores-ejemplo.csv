@@ -1,0 +1,8 @@
+﻿nombres;apellidos;correo;nit_empresa;rol
+Laura;Martínez;laura.csv@sah-pruebas.com;900765432-1;admin_empresa
+Carlos;"Ruiz; Díaz";carlos.csv@sah-pruebas.com;900765432-1;admin_empresa
+;SinNombre;sin.nombre@sah-pruebas.com;900765432-1;admin_empresa
+Pedro;Correo;correo-invalido;900765432-1;admin_empresa
+Laura;Repetida;laura.csv@sah-pruebas.com;900765432-1;admin_empresa
+Raul;Admin;raul.csv@sah-pruebas.com;900765432-1;admin
+Sara;Nit;sara.csv@sah-pruebas.com;000000000-0;admin_empresa

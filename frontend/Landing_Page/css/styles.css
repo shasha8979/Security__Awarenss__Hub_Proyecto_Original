@@ -2945,3 +2945,88 @@ a:focus-visible {
     }
 
 }
+
+/* =========================================================
+   MENÚ COLAPSABLE EN CELULAR, SOLO CON CSS (sin JavaScript)
+   La casilla .nav-check (oculta) guarda si el menú está abierto;
+   la etiqueta .nav-toggle (☰) la marca y :checked muestra el menú.
+   ========================================================= */
+
+.nav-check {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.nav-toggle {
+    display: none;
+}
+
+/* Se ve el foco al llegar con el teclado (Tab) */
+.nav-check:focus-visible + .nav-toggle {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+
+    .nav-toggle {
+        order: 2;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid rgba(67, 226, 124, 0.35);
+        border-radius: 10px;
+        background: rgba(67, 226, 124, 0.08);
+        color: var(--color-primary);
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .navbar-actions {
+        order: 1;
+    }
+
+    /* El menú se oculta y aparece como lista vertical al pulsar ☰ */
+    .navbar-menu {
+        display: none;
+        width: 100%;
+        order: 3;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        overflow: visible;
+    }
+
+    .nav-check:checked ~ .navbar-menu {
+        display: flex;
+    }
+
+    .navbar-menu a {
+        display: flex;
+        align-items: center;
+        min-height: 48px;
+        padding: 0 4px;
+        font-size: 15px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* Botón "Iniciar sesión" cómodo para el dedo */
+    .navbar-button,
+    .navbar-register {
+        min-height: 44px;
+        font-size: 12px;
+    }
+
+    /* Botones y enlaces de llamada a la acción */
+    .btn,
+    a[class*="button"] {
+        min-height: 44px;
+    }
+}

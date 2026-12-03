@@ -4,6 +4,8 @@ import com.sah.exception.AccesoDenegadoException;
 import com.sah.exception.RecursoNoEncontradoException;
 import com.sah.model.Asignacion;
 import com.sah.model.Curso;
+import com.sah.model.Empresa;
+import com.sah.model.Evaluacion;
 import com.sah.model.Usuario;
 import com.sah.notificacion.AsignacionCreadaEvento;
 import com.sah.repository.AsignacionRepository;
@@ -24,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -32,8 +35,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Pruebas unitarias de AsignacionService: avance del estudiante y
- * aviso por correo al crear una asignación.
+ * Pruebas unitarias de AsignacionService: avance del estudiante,
+ * calificación de evaluaciones y aviso por correo al crear una asignación.
  */
 class AsignacionServiceTest {
 
@@ -153,6 +156,91 @@ class AsignacionServiceTest {
                 () -> servicio.registrarAvance(100, Asignacion.Estado.progreso));
 
         verify(asignacionRepository, never()).save(any());
+    }
+
+    private Asignacion evaluacionDe(Usuario dueno, Asignacion.Estado estado) {
+        Evaluacion evaluacion = new Evaluacion();
+        evaluacion.setId(7);
+        evaluacion.setTitulo("Evaluación de phishing");
+        evaluacion.setPorcentajeAprobacion(70);
+
+        Asignacion a = new Asignacion();
+        a.setId(200);
+        a.setUsuario(dueno);
+        a.setTipo(Asignacion.Tipo.evaluacion);
+        a.setEvaluacion(evaluacion);
+        a.setEstado(estado);
+        when(asignacionRepository.findById(200)).thenReturn(Optional.of(a));
+        return a;
+    }
+
+    private static Empresa empresa(int id) {
+        Empresa e = new Empresa();
+        e.setId(id);
+        return e;
+    }
+
+    @Test
+    @DisplayName("Calificar: el admin registra la nota y se decide si aprobó (mínimo 70)")
+    void calificarEvaluacionCompletada() {
+        iniciarSesion(admin);
+        Asignacion a = evaluacionDe(estudiante, Asignacion.Estado.completado);
+
+        servicio.calificar(200, 85);
+        assertEquals(85, a.getCalificacion());
+        assertEquals(Boolean.TRUE, a.aprobo());
+
+        servicio.calificar(200, 60);
+        assertEquals(Boolean.FALSE, a.aprobo());
+
+        servicio.calificar(200, 70);
+        assertEquals(Boolean.TRUE, a.aprobo(), "70 alcanza el mínimo exacto");
+    }
+
+    @Test
+    @DisplayName("Calificar: 400 si no está completada, si es un curso o si la nota sale de 0-100; 403 al estudiante")
+    void reglasDeCalificacion() {
+        iniciarSesion(admin);
+
+        evaluacionDe(estudiante, Asignacion.Estado.progreso);
+        IllegalArgumentException sinTerminar = assertThrows(IllegalArgumentException.class,
+                () -> servicio.calificar(200, 80));
+        assertEquals("El estudiante debe completar la evaluación antes de calificarla.",
+                sinTerminar.getMessage());
+
+        Asignacion curso = asignacionDe(estudiante, Asignacion.Estado.completado);
+        assertThrows(IllegalArgumentException.class, () -> servicio.calificar(100, 80));
+        assertNull(curso.getCalificacion());
+
+        evaluacionDe(estudiante, Asignacion.Estado.completado);
+        assertThrows(IllegalArgumentException.class, () -> servicio.calificar(200, 101));
+        assertThrows(IllegalArgumentException.class, () -> servicio.calificar(200, -1));
+        assertThrows(IllegalArgumentException.class, () -> servicio.calificar(200, null));
+
+        // El estudiante no se califica a sí mismo
+        iniciarSesion(estudiante);
+        assertThrows(AccesoDenegadoException.class, () -> servicio.calificar(200, 100));
+
+        verify(asignacionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Calificar: el admin de empresa solo califica a estudiantes de su empresa (otra -> 404)")
+    void adminEmpresaSoloSuEmpresa() {
+        Usuario jefe = usuario(20, "jefe@empresa.com", "admin_empresa");
+        jefe.setEmpresa(empresa(1));
+        when(usuarioRepository.findByCorreo(jefe.getCorreo())).thenReturn(Optional.of(jefe));
+        iniciarSesion(jefe);
+
+        estudiante.setEmpresa(empresa(2));
+        Asignacion ajena = evaluacionDe(estudiante, Asignacion.Estado.completado);
+        assertThrows(RecursoNoEncontradoException.class, () -> servicio.calificar(200, 90));
+        assertNull(ajena.getCalificacion());
+
+        estudiante.setEmpresa(empresa(1));
+        Asignacion propia = evaluacionDe(estudiante, Asignacion.Estado.completado);
+        servicio.calificar(200, 90);
+        assertEquals(90, propia.getCalificacion());
     }
 
     @Test

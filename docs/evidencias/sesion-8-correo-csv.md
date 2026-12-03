@@ -4,6 +4,15 @@
 **Fecha de la prueba:** 2026-11-27
 **Rama:** `Andres`
 
+> **Actualización 2026-12-03 (decisiones D23 y D28).** Esta evidencia se tomó
+> cuando el administrador del sistema creaba estudiantes por CSV. Ahora:
+> el administrador del sistema solo carga **administradores de empresa**
+> (`administradores-ejemplo.csv`; un archivo con estudiantes responde 403) y
+> cada **administrador de empresa** carga los estudiantes de su empresa con
+> `POST /api/estudiantes/carga-csv` o desde la pantalla Estudiantes
+> (`estudiantes-ejemplo.csv`). `usuarios-ejemplo.csv` se reemplazó por esos
+> dos archivos. Los pasos actualizados están en `api/probar-api-csv.sh`.
+
 ## 1. Qué se construyó
 
 | Pieza | Archivo | Responsabilidad |

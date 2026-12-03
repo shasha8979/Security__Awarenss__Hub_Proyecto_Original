@@ -8,7 +8,10 @@
 #
 # Datos de prueba que crea (y reutiliza en ejecuciones siguientes,
 # porque la API no borra registros):
-#   - Empresa  "SecureCorp Pruebas API" (NIT 900123456-7)
+#   - Empresa  "SecureCorp Pruebas API" (NIT 900765432-1)
+#   - Usuario  jefe.api@sah-pruebas.com (rol admin_empresa de esa empresa).
+#              Lo crea el admin del sistema; es quien crea al estudiante,
+#              porque SOLO el administrador de empresa crea estudiantes.
 #   - Usuario  estudiante.api@sah-pruebas.com (rol empleado). Se deja
 #              INACTIVO al terminar: no puede iniciar sesion.
 #   - Evaluacion "Evaluación de fundamentos" del curso 1
@@ -16,6 +19,9 @@
 
 API="http://localhost:8080/api"
 ADMIN="admin@sah.com:${1:?Indica la contrasena del admin como primer argumento}"
+JEFE_CORREO="jefe.api@sah-pruebas.com"
+JEFE_CLAVE="Jefe-Api-2026"
+JEFE="$JEFE_CORREO:$JEFE_CLAVE"
 EST_CORREO="estudiante.api@sah-pruebas.com"
 EST_CLAVE="Prueba-Api-2026"
 ESTUDIANTE="$EST_CORREO:$EST_CLAVE"
@@ -47,10 +53,10 @@ cuerpo() { printf '%s' "$1" > "$TMP/$2.json"; }
 
 # ------------------------------------------------------------
 echo "=================== EMPRESAS ==================="
-cuerpo '{"nombre":"SecureCorp Pruebas API","nit":"900123456-7","correo":"contacto@securecorp.test","telefono":"+57 601 555 0100","direccion":"Calle 100 # 10-20, Bogotá","tipo":"privada"}' emp
+cuerpo '{"nombre":"SecureCorp Pruebas API","nit":"900765432-1","correo":"contacto@securecorp.test","telefono":"+57 601 555 0100","direccion":"Calle 100 # 10-20, Bogotá","tipo":"privada"}' emp
 cuerpo '{"nombre":"","nit":"ABC","correo":"no-es-correo","telefono":"tel: 123","tipo":null}' emp_inv
 cuerpo '{"nombre":"Empresa X","nit":"123456","correo":"x@x.com","tipo":"ong"}' emp_enum
-cuerpo '{"nombre":"SecureCorp Pruebas API","nit":"900123456-7","correo":"seguridad@securecorp.test","telefono":"+57 601 555 0199","direccion":"Calle 100 # 10-20, Bogotá","tipo":"mixta"}' emp_edit
+cuerpo '{"nombre":"SecureCorp Pruebas API","nit":"900765432-1","correo":"seguridad@securecorp.test","telefono":"+57 601 555 0199","direccion":"Calle 100 # 10-20, Bogotá","tipo":"mixta"}' emp_edit
 
 prueba "GET todas las empresas" 200 -u "$ADMIN" "$API/empresas"
 prueba "GET empresa existente (id 1)" 200 -u "$ADMIN" "$API/empresas/1"
@@ -75,9 +81,13 @@ prueba "DELETE no permitido" 405 -u "$ADMIN" -X DELETE "$API/empresas/$EMP_ID"
 
 # ------------------------------------------------------------
 echo "=================== USUARIOS ==================="
-cuerpo "{\"nombres\":\"Estudiante\",\"apellidos\":\"Pruebas API\",\"correo\":\"$EST_CORREO\",\"password\":\"$EST_CLAVE\",\"rol\":\"empleado\",\"empresaId\":$EMP_ID}" usu
+cuerpo "{\"nombres\":\"Jefe\",\"apellidos\":\"Pruebas API\",\"correo\":\"$JEFE_CORREO\",\"password\":\"$JEFE_CLAVE\",\"rol\":\"admin_empresa\",\"empresaId\":$EMP_ID}" jefe
+# El estudiante: rol y empresa NO van en el cuerpo; empresaId=1 se envía
+# a propósito para comprobar que el servidor lo ignora
+cuerpo "{\"nombres\":\"Estudiante\",\"apellidos\":\"Pruebas API\",\"correo\":\"$EST_CORREO\",\"password\":\"$EST_CLAVE\",\"empresaId\":1}" est
+cuerpo "{\"nombres\":\"Estudiante\",\"apellidos\":\"Pruebas API\",\"correo\":\"$EST_CORREO\",\"password\":\"$EST_CLAVE\",\"rol\":\"empleado\",\"empresaId\":$EMP_ID}" usu_est
 cuerpo '{"nombres":"","apellidos":"X","correo":"correo-malo","password":"123","rol":"superadmin"}' usu_inv
-cuerpo '{"nombres":"Sin","apellidos":"Empresa","correo":"sin.empresa@sah-pruebas.com","password":"ClaveSegura1","rol":"empleado"}' usu_sin_emp
+cuerpo '{"nombres":"Sin","apellidos":"Empresa","correo":"sin.empresa@sah-pruebas.com","password":"ClaveSegura1","rol":"admin_empresa"}' usu_sin_emp
 cuerpo '{"nombres":"Sin","apellidos":"Clave","correo":"sin.clave@sah-pruebas.com","rol":"admin"}' usu_sin_clave
 cuerpo "{\"nombres\":\"Estudiante\",\"apellidos\":\"Pruebas API Editado\",\"correo\":\"$EST_CORREO\",\"rol\":\"empleado\",\"empresaId\":$EMP_ID}" usu_edit
 
@@ -92,17 +102,35 @@ prueba "GET usuarios filtrados por rol=empleado" 200 -u "$ADMIN" "$API/usuarios?
 prueba "GET usuario existente (id 1)" 200 -u "$ADMIN" "$API/usuarios/1"
 prueba "GET usuario inexistente (id 9999)" 404 -u "$ADMIN" "$API/usuarios/9999"
 
+JEFE_ID=$(buscar_id "$API/usuarios" correo "$JEFE_CORREO")
+if [ -n "$JEFE_ID" ]; then
+  echo "INFO | el administrador de empresa de prueba ya existe (id $JEFE_ID)"
+else
+  prueba "POST administrador de empresa (lo crea el admin del sistema)" 201 -u "$ADMIN" "${J[@]}" --data-binary @"$TMP/jefe.json" "$API/usuarios"
+fi
+
+echo "--- Solo el administrador de empresa crea estudiantes"
+prueba "Admin del sistema: POST /usuarios con rol empleado (prohibido)" 403 -u "$ADMIN" "${J[@]}" --data-binary @"$TMP/usu_est.json" "$API/usuarios"
+prueba "Admin del sistema: POST /estudiantes (prohibido)" 403 -u "$ADMIN" "${J[@]}" --data-binary @"$TMP/est.json" "$API/estudiantes"
+
 EST_ID=$(buscar_id "$API/usuarios" correo "$EST_CORREO")
 if [ -n "$EST_ID" ]; then
   echo "INFO | el estudiante de prueba ya existe (id $EST_ID); se reactiva para las pruebas"
   curl -s -o /dev/null -u "$ADMIN" "${J[@]}" -X PATCH --data-binary '{"estado":"activo"}' "$API/usuarios/$EST_ID/estado"
 else
-  prueba "POST estudiante válido (contraseña cifrada con BCrypt)" 201 -u "$ADMIN" "${J[@]}" --data-binary @"$TMP/usu.json" "$API/usuarios"
+  prueba "Admin de empresa: POST /estudiantes (rol empleado, su empresa, BCrypt)" 201 -u "$JEFE" "${J[@]}" --data-binary @"$TMP/est.json" "$API/estudiantes"
   EST_ID=$(id_creado)
+  if grep -q "\"empresaId\":$EMP_ID," "$TMP/cuerpo.json" && grep -q '"rol":"empleado"' "$TMP/cuerpo.json"; then
+    echo "OK   | quedó en la empresa del administrador (id $EMP_ID), no en la enviada (1)"
+  else
+    echo "FALLA | la empresa o el rol del estudiante no son los esperados"; FALLAS=$((FALLAS+1))
+  fi
+  TOTAL=$((TOTAL+1))
 fi
-prueba "POST correo repetido" 409 -u "$ADMIN" "${J[@]}" --data-binary @"$TMP/usu.json" "$API/usuarios"
+prueba "Admin de empresa: GET /estudiantes (solo los de su empresa)" 200 -u "$JEFE" "$API/estudiantes"
+prueba "Admin de empresa: POST correo repetido" 409 -u "$JEFE" "${J[@]}" --data-binary @"$TMP/est.json" "$API/estudiantes"
 prueba "POST datos inválidos (correo, clave corta, rol)" 400 -u "$ADMIN" "${J[@]}" --data-binary @"$TMP/usu_inv.json" "$API/usuarios"
-prueba "POST estudiante sin empresa" 400 -u "$ADMIN" "${J[@]}" --data-binary @"$TMP/usu_sin_emp.json" "$API/usuarios"
+prueba "POST administrador de empresa sin empresa" 400 -u "$ADMIN" "${J[@]}" --data-binary @"$TMP/usu_sin_emp.json" "$API/usuarios"
 prueba "POST usuario sin contraseña" 400 -u "$ADMIN" "${J[@]}" --data-binary @"$TMP/usu_sin_clave.json" "$API/usuarios"
 prueba "PUT usuario existente sin cambiar contraseña" 200 -u "$ADMIN" "${J[@]}" -X PUT --data-binary @"$TMP/usu_edit.json" "$API/usuarios/$EST_ID"
 prueba "PUT usuario inexistente (id 9999)" 404 -u "$ADMIN" "${J[@]}" -X PUT --data-binary @"$TMP/usu_edit.json" "$API/usuarios/9999"
@@ -114,6 +142,7 @@ prueba "Estudiante: GET cursos (lectura permitida)" 200 -u "$ESTUDIANTE" "$API/c
 prueba "Estudiante: GET usuarios (prohibido)" 403 -u "$ESTUDIANTE" "$API/usuarios"
 prueba "Estudiante: GET empresas (prohibido)" 403 -u "$ESTUDIANTE" "$API/empresas"
 prueba "Estudiante: POST curso (prohibido)" 403 -u "$ESTUDIANTE" "${J[@]}" --data-binary '{"titulo":"x"}' "$API/cursos"
+prueba "Estudiante: POST estudiante (prohibido)" 403 -u "$ESTUDIANTE" "${J[@]}" --data-binary @"$TMP/est.json" "$API/estudiantes"
 prueba "Desactivar estudiante de prueba" 200 -u "$ADMIN" "${J[@]}" -X PATCH --data-binary '{"estado":"inactivo"}' "$API/usuarios/$EST_ID/estado"
 prueba "Estudiante inactivo no puede autenticarse" 401 -u "$ESTUDIANTE" "$API/cursos"
 

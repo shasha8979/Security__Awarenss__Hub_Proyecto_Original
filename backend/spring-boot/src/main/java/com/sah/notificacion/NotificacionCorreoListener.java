@@ -33,6 +33,13 @@ public class NotificacionCorreoListener {
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void alCrearCuenta(CuentaCreadaEvento evento) {
+        correoService.enviarAvisoCuentaCreada(
+                evento.correo(), evento.nombres(), evento.rol(), evento.empresa());
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void alCrearAsignacion(AsignacionCreadaEvento evento) {
         correoService.enviarAvisoAsignacion(
                 evento.correo(), evento.nombres(), evento.tipo(), evento.titulo());

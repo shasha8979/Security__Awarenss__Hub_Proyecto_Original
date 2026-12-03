@@ -3,10 +3,12 @@ package com.sah.controller.api;
 import com.sah.model.Asignacion;
 import com.sah.model.Curso;
 import com.sah.model.Empresa;
+import com.sah.model.Evaluacion;
 import com.sah.model.Usuario;
 import com.sah.repository.AsignacionRepository;
 import com.sah.repository.CursoRepository;
 import com.sah.repository.EmpresaRepository;
+import com.sah.repository.EvaluacionRepository;
 import com.sah.repository.UsuarioRepository;
 
 import org.junit.jupiter.api.AfterEach;
@@ -43,6 +45,7 @@ class AsignacionIntegracionTest {
     @Autowired private UsuarioRepository usuarioRepository;
     @Autowired private CursoRepository cursoRepository;
     @Autowired private AsignacionRepository asignacionRepository;
+    @Autowired private EvaluacionRepository evaluacionRepository;
 
     private Empresa empresa;
     private Curso curso;
@@ -180,5 +183,66 @@ class AsignacionIntegracionTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.estado").value("El estado es obligatorio"));
+    }
+
+    @Test
+    @DisplayName("PATCH calificacion: 200 admin de empresa, 400 curso o fuera de 0-100, 403 estudiante; se guarda en MariaDB")
+    void calificacion() throws Exception {
+        Evaluacion evaluacion = new Evaluacion();
+        evaluacion.setCursoId(curso.getId());
+        evaluacion.setTitulo("Evaluación prueba calificación " + curso.getId());
+        evaluacion.setDescripcion("Evaluación temporal de la prueba de integración.");
+        evaluacion.setPorcentajeAprobacion(70);
+        evaluacion.setEstado(Evaluacion.EstadoEvaluacion.activo);
+        evaluacion = evaluacionRepository.save(evaluacion);
+
+        Usuario jefe = estudiante("jefe." + System.nanoTime() + DOMINIO);
+        jefe.setRol("admin_empresa");
+        jefe = usuarioRepository.save(jefe);
+
+        Asignacion examen = new Asignacion();
+        examen.setUsuario(ana);
+        examen.setEvaluacion(evaluacion);
+        examen.setTipo(Asignacion.Tipo.evaluacion);
+        examen.setEstado(Asignacion.Estado.completado);
+        examen = asignacionRepository.save(examen);
+
+        String ruta = "/api/asignaciones/" + examen.getId() + "/calificacion";
+        RequestPostProcessor comoJefe = user(jefe.getCorreo()).roles("ADMIN_EMPRESA");
+
+        try {
+            mvc.perform(patch(ruta).with(comoJefe)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"calificacion\":85}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.calificacion").value(85))
+                    .andExpect(jsonPath("$.aprobada").value(true));
+
+            assertEquals(85, asignacionRepository.findById(examen.getId())
+                    .orElseThrow().getCalificacion());
+
+            // El estudiante no se califica a sí mismo
+            mvc.perform(patch(ruta).with(comoAna)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"calificacion\":100}"))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(patch(ruta).with(comoJefe)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"calificacion\":150}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.campos.calificacion")
+                            .value("La calificación debe estar entre 0 y 100"));
+
+            // Los cursos no llevan nota
+            mvc.perform(patch("/api/asignaciones/" + asignacion.getId() + "/calificacion")
+                            .with(comoJefe)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"calificacion\":80}"))
+                    .andExpect(status().isBadRequest());
+
+            mvc.perform(get("/api/asignaciones").with(comoAna))
+                    .andExpect(jsonPath("$[?(@.tipo == 'evaluacion')].calificacion").value(85));
+        } finally {
+            asignacionRepository.delete(examen);
+            evaluacionRepository.delete(evaluacion);
+            usuarioRepository.delete(jefe);
+        }
     }
 }

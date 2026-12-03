@@ -2,6 +2,7 @@ package com.sah.notificacion;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
@@ -26,15 +27,53 @@ public class CorreoService {
     private final JavaMailSender mailSender;
     private final boolean habilitado;
     private final String remitente;
+    private final String urlPlataforma;
 
+    @Autowired
     public CorreoService(
             JavaMailSender mailSender,
             @Value("${sah.correo.habilitado:false}") boolean habilitado,
-            @Value("${sah.correo.remitente:no-reply@sah.local}") String remitente) {
+            @Value("${sah.correo.remitente:no-reply@sah.local}") String remitente,
+            @Value("${sah.url-plataforma:http://localhost:8080}") String urlPlataforma) {
 
         this.mailSender = mailSender;
         this.habilitado = habilitado;
         this.remitente = remitente;
+        this.urlPlataforma = urlPlataforma.endsWith("/")
+                ? urlPlataforma.substring(0, urlPlataforma.length() - 1)
+                : urlPlataforma;
+    }
+
+    /** false con MAIL_ENABLED=false: las pantallas avisan que el correo no saldrá. */
+    public boolean estaHabilitado() {
+        return habilitado;
+    }
+
+    /** Para las pruebas: dirección de la plataforma por defecto. */
+    CorreoService(JavaMailSender mailSender, boolean habilitado, String remitente) {
+        this(mailSender, habilitado, remitente, "http://localhost:8080");
+    }
+
+    /**
+     * Aviso de cuenta creada desde el formulario o la API. NO incluye la
+     * contraseña: la eligió quien creó la cuenta y la entrega en persona.
+     */
+    public boolean enviarAvisoCuentaCreada(
+            String correo, String nombres, String rol, String empresa) {
+
+        String texto = "Hola " + nombres + ",\n\n"
+                + "Se creó tu cuenta en Security Awareness Hub.\n\n"
+                + "Usuario: " + correo + "\n"
+                + "Rol: " + rol + "\n"
+                + (empresa != null ? "Empresa: " + empresa + "\n" : "")
+                + "\n"
+                + "Tu administrador te entregará la contraseña de forma personal. "
+                + "Por seguridad, este correo no la incluye.\n\n"
+                + "Para ingresar: " + urlPlataforma + "/login\n\n"
+                + "Si no esperabas este mensaje, comunícate con el administrador.\n\n"
+                + "Security Awareness Hub — Capacita · Concientiza · Protege";
+
+        return enviar(correo, "Tu cuenta en Security Awareness Hub fue creada", texto);
     }
 
     /** Correo de bienvenida con la contraseña temporal del usuario. */
@@ -44,6 +83,9 @@ public class CorreoService {
                 + "Se creó tu cuenta en Security Awareness Hub.\n\n"
                 + "Usuario: " + correo + "\n"
                 + "Contraseña temporal: " + claveTemporal + "\n\n"
+                + "Ingresa en " + urlPlataforma + "/login. La primera vez, la "
+                + "plataforma te pedirá crear tu contraseña personal; desde ese "
+                + "momento la temporal deja de funcionar.\n\n"
                 + "Por seguridad, no compartas esta contraseña con nadie.\n"
                 + "Si no esperabas este mensaje, comunícate con el administrador.\n\n"
                 + "Security Awareness Hub — Capacita · Concientiza · Protege";

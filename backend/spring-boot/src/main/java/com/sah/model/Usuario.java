@@ -34,6 +34,13 @@ public class Usuario {
     @Column(name = "estado", nullable = false)
     private String estado;
 
+    /**
+     * true mientras la cuenta tenga la contraseña temporal que llegó por
+     * correo: al ingresar, la plataforma obliga a crear una personal.
+     */
+    @Column(name = "debe_cambiar_clave", nullable = false)
+    private boolean debeCambiarClave;
+
     @Column(name = "fecha_registro",
             insertable = false,
             updatable = false)
@@ -104,6 +111,14 @@ public class Usuario {
 
     public void setEstado(String estado) {
         this.estado = estado;
+    }
+
+    public boolean isDebeCambiarClave() {
+        return debeCambiarClave;
+    }
+
+    public void setDebeCambiarClave(boolean debeCambiarClave) {
+        this.debeCambiarClave = debeCambiarClave;
     }
 
     public LocalDateTime getFechaRegistro() {

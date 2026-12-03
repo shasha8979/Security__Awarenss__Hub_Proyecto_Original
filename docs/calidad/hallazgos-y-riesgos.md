@@ -33,7 +33,7 @@ Probabilidad e impacto: 1 = bajo, 2 = medio, 3 = alto. Nivel = P × I.
 |---|---|---|---|---|---|---|
 | R1 | Subir credenciales al repositorio | 2 | 3 | 6 | `.env` en `.gitignore`; solo se sube `.env.example`; revisar `git status` antes de cada commit | Equipo |
 | R2 | Pérdida o daño de la BD local (XAMPP) | 2 | 3 | 6 | Scripts SQL versionados y repetibles; exportar copia antes de cada migración; `ddl-auto=validate` | Equipo |
-| R3 | La contraseña temporal del CSV queda en el buzón y nunca se cambia | 2 | 2 | 4 | Pendiente: obligar a cambiarla en el primer inicio de sesión | Desarrollo |
+| R3 | La contraseña temporal del CSV queda en el buzón y nunca se cambia | 2 | 2 | 4 | **Mitigado (2026-12-03, D31):** al primer ingreso la plataforma obliga a crear una contraseña personal (pantalla "Crea tu contraseña"; la API responde 403 mientras tanto) y la temporal deja de servir | Desarrollo |
 | R4 | Carga CSV grande y lenta (BCrypt) | 2 | 2 | 4 | Límite de 1000 filas y 2 MB, bloques de 100, BCrypt en paralelo. Pendiente: medir con 1000 filas | Desarrollo |
 | R5 | Servidor SMTP caído o cuenta bloqueada | 2 | 1 | 2 | El fallo se registra sin revertir la operación; `MAIL_ENABLED=false` en desarrollo | Desarrollo |
 | R6 | Correos tomados como *phishing* (la plataforma enseña a desconfiar de correos con claves) | 2 | 2 | 4 | Remitente institucional (`MAIL_FROM`), texto sin enlaces y aviso de no compartir la clave | Equipo |

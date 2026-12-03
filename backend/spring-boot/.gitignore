@@ -34,3 +34,11 @@ build/
 
 # Credenciales locales
 .env
+
+# Generados (no se suben)
+# - Vaadin los crea al arrancar en modo desarrollo
+src/main/frontend/generated/
+src/main/bundles/
+node_modules/
+# - Salida de compilacion de la extension Java de VS Code
+bin/

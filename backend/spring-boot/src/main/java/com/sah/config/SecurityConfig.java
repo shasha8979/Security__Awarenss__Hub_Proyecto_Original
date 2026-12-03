@@ -1,7 +1,13 @@
 package com.sah.config;
 
+import com.sah.model.Usuario;
+import com.sah.repository.UsuarioRepository;
 import com.sah.service.UsuarioDetailsService;
+import com.sah.views.LoginView;
+import com.vaadin.flow.spring.security.VaadinSecurityConfigurer;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -14,9 +20,13 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -58,7 +68,8 @@ public class SecurityConfig {
     @Order(1)
     public SecurityFilterChain apiSecurityFilterChain(
             HttpSecurity http,
-            DaoAuthenticationProvider authenticationProvider)
+            DaoAuthenticationProvider authenticationProvider,
+            UsuarioRepository usuarioRepository)
             throws Exception {
 
         http
@@ -74,6 +85,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/asignaciones").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/asignaciones/*/avance")
                                 .hasRole("EMPLEADO")
+                        // Calificar evaluaciones completadas: el admin o el
+                        // admin de empresa (AsignacionService limita la empresa)
+                        .requestMatchers(HttpMethod.PATCH, "/api/asignaciones/*/calificacion")
+                                .hasAnyRole("ADMIN", "ADMIN_EMPRESA")
+                        // Crear y consultar estudiantes: SOLO el administrador
+                        // de empresa (el ADMIN del sistema también recibe 403)
+                        .requestMatchers("/api/estudiantes/**").hasRole("ADMIN_EMPRESA")
                         // Crear, editar o desactivar cursos y evaluaciones, y
                         // todo lo de empresas y usuarios: solo administrador
                         .anyRequest().hasRole("ADMIN")
@@ -92,51 +110,73 @@ public class SecurityConfig {
                         sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable())
                 .formLogin(form -> form.disable())
-                .logout(logout -> logout.disable());
+                .logout(logout -> logout.disable())
+                // Con la contraseña temporal del correo no se usa la API:
+                // primero hay que crear la personal en la plataforma web
+                .addFilterAfter(filtroClaveTemporal(usuarioRepository),
+                        BasicAuthenticationFilter.class);
 
         return http.build();
     }
 
+    private static OncePerRequestFilter filtroClaveTemporal(UsuarioRepository usuarioRepository) {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest peticion,
+                                            HttpServletResponse respuesta,
+                                            FilterChain cadena)
+                    throws ServletException, IOException {
+
+                Authentication autenticacion =
+                        SecurityContextHolder.getContext().getAuthentication();
+
+                boolean debeCambiar = autenticacion != null
+                        && autenticacion.isAuthenticated()
+                        && usuarioRepository.findByCorreo(autenticacion.getName())
+                                .map(Usuario::isDebeCambiarClave)
+                                .orElse(false);
+
+                if (debeCambiar) {
+                    escribirError(peticion, respuesta, 403, "Forbidden",
+                            "Debes crear tu contraseña personal: ingresa a la plataforma "
+                                    + "web con la contraseña temporal que te llegó por correo.");
+                    return;
+                }
+
+                cadena.doFilter(peticion, respuesta);
+            }
+        };
+    }
+
     /**
-     * Seguridad de las páginas web (Thymeleaf), como en el ejercicio
-     * Gestor de Tareas: formulario de login, sesión por cookie y CSRF
-     * activado (th:action agrega el token a cada formulario).
+     * Seguridad de la interfaz Vaadin (vistas Java en com.sah.views):
+     * login con formulario, sesión por cookie y protección CSRF de Vaadin.
      *
-     * Las reglas se aplican en el servidor: aunque alguien escriba la URL
-     * a mano, un rol sin permiso recibe 403. El orden importa: las reglas
-     * específicas van antes de anyRequest().
+     * Qué rol entra a cada pantalla lo deciden las anotaciones de cada
+     * vista (@RolesAllowed), que Vaadin revisa en el servidor en cada
+     * navegación, aunque se escriba la URL a mano.
      */
     @Bean
     @Order(2)
-    public SecurityFilterChain webSecurityFilterChain(
+    public SecurityFilterChain vaadinSecurityFilterChain(
             HttpSecurity http,
             DaoAuthenticationProvider authenticationProvider)
             throws Exception {
 
-        http
-                .authenticationProvider(authenticationProvider)
-                .authorizeHttpRequests(reglas -> reglas
-                        // El contenido del curso exige sesión (antes lo hacía course.php)
-                        .requestMatchers("/landing/Interface_User/**").authenticated()
-                        // Landing, login y estilos (CSS del frontend): públicos
-                        .requestMatchers("/", "/login", "/landing/**", "/admin/css/**",
-                                "/auth/**", "/error").permitAll()
-                        // Administración del sistema: solo administrador
-                        .requestMatchers("/panel/**", "/usuarios/**", "/empresas/**", "/cursos/**",
-                                "/evaluaciones/**", "/reportes/**").hasRole("ADMIN")
-                        // Asignaciones: administrador y administrador de empresa
-                        .requestMatchers("/asignaciones/**")
-                                .hasAnyRole("ADMIN", "ADMIN_EMPRESA")
-                        .requestMatchers("/seguimiento/**").hasRole("ADMIN_EMPRESA")
-                        .requestMatchers("/mis-capacitaciones/**").hasRole("EMPLEADO")
-                        .anyRequest().authenticated())
-                .formLogin(form -> form
-                        .loginPage("/login")
-                        .defaultSuccessUrl("/", true)
-                        .permitAll())
-                .logout(logout -> logout
-                        .logoutSuccessUrl("/login?logout")
-                        .permitAll());
+        http.authenticationProvider(authenticationProvider);
+
+        http.authorizeHttpRequests(reglas -> reglas
+                // El contenido del curso exige sesión
+                .requestMatchers("/landing/Interface_User/**").authenticated()
+                // Página pública (HTML + CSS de frontend/) y hoja de estilos
+                // del tema, que también necesita la página de login
+                .requestMatchers("/landing/**", "/styles/**").permitAll()
+                // /error: Spring reenvía aquí los 404, 405 y 415 de la API.
+                // Si exigiera sesión, esos códigos llegarían como 403.
+                .requestMatchers("/error").permitAll());
+
+        http.with(VaadinSecurityConfigurer.vaadin(), configurer ->
+                configurer.loginView(LoginView.class));
 
         return http.build();
     }

@@ -3,6 +3,7 @@ package com.sah.service;
 import com.sah.dto.AvanceCursoDTO;
 import com.sah.dto.AvanceEmpresaDTO;
 import com.sah.dto.AvanceEstudianteDTO;
+import com.sah.dto.ResultadoEvaluacionDTO;
 import com.sah.dto.ResumenReporteDTO;
 import com.sah.model.Asignacion;
 import com.sah.model.Curso;
@@ -22,6 +23,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalDouble;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -30,8 +33,8 @@ import java.util.stream.Collectors;
  * persistidos. No inventa cifras: si no hay registros, los
  * indicadores quedan en cero.
  *
- * Los resultados de evaluaciones (notas) no se reportan porque
- * todavia no existe una tabla de resultados en la base de datos.
+ * Los resultados de evaluaciones salen de asignaciones.calificacion
+ * (nota de 0 a 100 de cada evaluación completada).
  */
 @Service
 @Transactional(readOnly = true)
@@ -212,7 +215,23 @@ public class ReporteService {
             return csv.toString();
         }
 
-        throw new IllegalArgumentException("El tipo de reporte debe ser cursos o empresas.");
+        if ("evaluaciones".equals(tipo)) {
+            csv.append("Evaluación;Curso;% para aprobar;Asignadas;Completadas;Calificadas;"
+                    + "Sin calificar;Promedio;Aprobados;Reprobados;% aprobados\n");
+            for (ResultadoEvaluacionDTO r : generarResultadosPorEvaluacion()) {
+                csv.append(celda(r.evaluacion())).append(';').append(celda(r.curso())).append(';')
+                        .append(r.porcentajeAprobacion()).append(';')
+                        .append(r.asignadas()).append(';').append(r.completadas()).append(';')
+                        .append(r.calificadas()).append(';').append(r.sinCalificar()).append(';')
+                        .append(r.promedio() == null ? "" : r.promedio()).append(';')
+                        .append(r.aprobados()).append(';').append(r.reprobados()).append(';')
+                        .append(r.porcentajeAprobados()).append('\n');
+            }
+            return csv.toString();
+        }
+
+        throw new IllegalArgumentException(
+                "El tipo de reporte debe ser cursos, empresas o evaluaciones.");
     }
 
     private static long porcentaje(long parte, long total) {
@@ -260,10 +279,59 @@ public class ReporteService {
                             lista.size(),
                             contarEstado(lista, Asignacion.Estado.pendiente),
                             contarEstado(lista, Asignacion.Estado.progreso),
-                            contarEstado(lista, Asignacion.Estado.completado)
+                            contarEstado(lista, Asignacion.Estado.completado),
+                            promedio(lista)
                     );
                 })
                 .toList();
+    }
+
+    /**
+     * Resultados de cada evaluación: cuántos la completaron, cuántos
+     * tienen nota, promedio, aprobados y reprobados (según el porcentaje
+     * de aprobación de la evaluación).
+     */
+    public List<ResultadoEvaluacionDTO> generarResultadosPorEvaluacion() {
+
+        Map<Integer, List<Asignacion>> porEvaluacion =
+                asignacionRepository.findAll().stream()
+                        .filter(a -> a.getTipo() == Asignacion.Tipo.evaluacion)
+                        .filter(a -> a.getEvaluacion() != null)
+                        .collect(Collectors.groupingBy(a -> a.getEvaluacion().getId()));
+
+        Map<Integer, String> tituloCurso = cursoRepository.findAll().stream()
+                .collect(Collectors.toMap(Curso::getId, Curso::getTitulo));
+
+        return evaluacionRepository.findAll().stream()
+                .sorted(Comparator.comparing(Evaluacion::getId))
+                .map(evaluacion -> {
+                    List<Asignacion> lista =
+                            porEvaluacion.getOrDefault(evaluacion.getId(), List.of());
+
+                    return new ResultadoEvaluacionDTO(
+                            evaluacion.getId(),
+                            evaluacion.getTitulo(),
+                            tituloCurso.getOrDefault(evaluacion.getCursoId(), "—"),
+                            evaluacion.getPorcentajeAprobacion(),
+                            lista.size(),
+                            contarEstado(lista, Asignacion.Estado.completado),
+                            lista.stream().filter(a -> a.getCalificacion() != null).count(),
+                            promedio(lista),
+                            lista.stream().filter(a -> Boolean.TRUE.equals(a.aprobo())).count(),
+                            lista.stream().filter(a -> Boolean.FALSE.equals(a.aprobo())).count()
+                    );
+                })
+                .toList();
+    }
+
+    /** Promedio redondeado de las notas registradas; null si no hay ninguna. */
+    private static Integer promedio(List<Asignacion> asignaciones) {
+        OptionalDouble media = asignaciones.stream()
+                .map(Asignacion::getCalificacion)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .average();
+        return media.isPresent() ? (int) Math.round(media.getAsDouble()) : null;
     }
 
     private AvanceEmpresaDTO crearFilaEmpresa(

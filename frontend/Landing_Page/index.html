@@ -84,7 +84,13 @@
                  MENÚ
             ================================================== -->
 
-            <ul class="navbar-menu">
+            <!-- Botón ☰ solo con CSS (sin JavaScript): la casilla oculta
+                 guarda si el menú está abierto y styles.css lo muestra
+                 con :checked. Solo se ve en celular. -->
+            <input type="checkbox" id="menuPrincipalAbierto" class="nav-check">
+            <label for="menuPrincipalAbierto" class="nav-toggle" aria-label="Abrir o cerrar el menú">☰</label>
+
+            <ul class="navbar-menu" id="menuPrincipal">
 
                 <li>
                     <a href="#inicio">
@@ -1366,6 +1372,7 @@
         </div>
 
     </footer>
+
 
 </body>
 
