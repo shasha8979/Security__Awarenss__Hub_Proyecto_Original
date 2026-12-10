@@ -95,8 +95,9 @@
                     </div>
                 </div>
 
-                <!-- CARGA MASIVA POR CSV (Sesión 8) -->
-                <div class="dashboard-card users-table-card" style="padding:24px; margin-top:24px;">
+                <!-- CARGA MASIVA POR CSV (Sesión 8): solo administrador del sistema -->
+                <div class="dashboard-card users-table-card" style="padding:24px; margin-top:24px;"
+                    th:if="${sesion.esAdmin()}">
                     <div class="card-header">
                         <div>
                             <span class="section-label">SESIÓN 8</span>

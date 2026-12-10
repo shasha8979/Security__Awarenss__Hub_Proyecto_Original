@@ -120,6 +120,77 @@ class WebIntegracionTest {
         empresaRepository.delete(empresa);
     }
 
+    // ---------- Administrador de empresa: consola de seguimiento ----------
+
+    @Test
+    @DisplayName("Consola: el admin. de empresa ve indicadores y a sus estudiantes; otros roles reciben 403")
+    void consolaEmpresa() throws Exception {
+        mvc.perform(get("/consola").with(comoAdminEmpresa))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Consola de concientización")))
+                .andExpect(content().string(containsString("CUMPLIMIENTO GENERAL")))
+                .andExpect(content().string(containsString("Prioridad de seguimiento")))
+                .andExpect(content().string(containsString(estudiante.getCorreo())))
+                .andExpect(content().string(containsString(curso.getTitulo())))
+                .andExpect(content().string(containsString("consola.css")));
+
+        mvc.perform(get("/consola").with(comoEstudiante)).andExpect(status().isForbidden());
+        mvc.perform(get("/consola").with(comoAdmin)).andExpect(status().isForbidden());
+    }
+
+    // ---------- Administrador de empresa: gestión de sus estudiantes ----------
+
+    @Test
+    @DisplayName("Admin. de empresa: ve solo los estudiantes de su empresa")
+    void adminEmpresaVeSusEstudiantes() throws Exception {
+        mvc.perform(get("/usuarios").with(comoAdminEmpresa))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(estudiante.getCorreo())))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("admin@sah.com"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("carga-csv"))));
+    }
+
+    @Test
+    @DisplayName("Admin. de empresa: lo que cree es estudiante de su empresa, aunque envíe otro rol o empresa")
+    void adminEmpresaCreaSoloEstudiantesDeSuEmpresa() throws Exception {
+        String correo = "nuevo." + sufijo + DOMINIO;
+
+        mvc.perform(post("/usuarios/guardar").with(comoAdminEmpresa).with(csrf())
+                        .param("nombres", "Nuevo")
+                        .param("apellidos", "Estudiante")
+                        .param("correo", correo)
+                        .param("password", "ClaveSegura1*")
+                        .param("rol", "admin")
+                        .param("empresaId", "999999"))
+                .andExpect(redirectedUrl("/usuarios"))
+                .andExpect(flash().attribute("mensaje", "Usuario creado correctamente."));
+
+        Usuario creado = usuarioRepository.findByCorreo(correo).orElseThrow();
+        assertEquals("empleado", creado.getRol());
+        assertEquals(empresa.getId(), usuarioRepository.findById(creado.getId())
+                .orElseThrow().getEmpresa().getId());
+    }
+
+    @Test
+    @DisplayName("Admin. de empresa: no edita ni desactiva a quien no es estudiante de su empresa")
+    void adminEmpresaNoGestionaOtrosUsuarios() throws Exception {
+        Usuario otroAdmin = usuarioRepository.save(usuario("otro." + sufijo + DOMINIO, "admin_empresa"));
+
+        mvc.perform(get("/usuarios/editar/" + otroAdmin.getId()).with(comoAdminEmpresa))
+                .andExpect(redirectedUrl("/usuarios"))
+                .andExpect(flash().attribute("error", "Solo puedes gestionar estudiantes de tu empresa."));
+
+        mvc.perform(post("/usuarios/" + otroAdmin.getId() + "/estado").with(comoAdminEmpresa).with(csrf())
+                        .param("estado", "inactivo"))
+                .andExpect(flash().attribute("error", "Solo puedes gestionar estudiantes de tu empresa."));
+        assertEquals("activo", usuarioRepository.findById(otroAdmin.getId()).orElseThrow().getEstado());
+
+        mvc.perform(multipart("/usuarios/carga-csv")
+                        .file(new MockMultipartFile("archivo", "u.csv", "text/csv", new byte[0]))
+                        .with(comoAdminEmpresa).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
     private Usuario usuario(String correo, String rol) {
         Usuario u = new Usuario();
         u.setNombres("Prueba");
@@ -160,7 +231,7 @@ class WebIntegracionTest {
                 .andExpect(redirectedUrl("/"));
 
         mvc.perform(get("/").with(comoAdmin)).andExpect(redirectedUrl("/panel"));
-        mvc.perform(get("/").with(comoAdminEmpresa)).andExpect(redirectedUrl("/seguimiento"));
+        mvc.perform(get("/").with(comoAdminEmpresa)).andExpect(redirectedUrl("/consola"));
         mvc.perform(get("/").with(comoEstudiante)).andExpect(redirectedUrl("/mis-capacitaciones"));
     }
 

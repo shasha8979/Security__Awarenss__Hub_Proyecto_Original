@@ -34,7 +34,7 @@ public class LoginController {
             return "redirect:/panel";
         }
         if (tieneRol(autenticacion, "ROLE_ADMIN_EMPRESA")) {
-            return "redirect:/seguimiento";
+            return "redirect:/consola";
         }
         return "redirect:/mis-capacitaciones";
     }

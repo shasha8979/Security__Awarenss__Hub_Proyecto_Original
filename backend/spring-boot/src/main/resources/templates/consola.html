@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<!--
+    Consola de seguimiento del administrador de empresa (estilo SIEM).
+    Los datos los calcula ConsolaEmpresaService; esta plantilla solo dibuja.
+    Las gráficas son SVG/HTML generados en el servidor: funcionan sin
+    librerías externas. Cada marca tiene data-tip para el tooltip y los
+    mismos números aparecen como texto (leyendas y tabla).
+-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: cabeza('Consola', 'consola.css')}"></head>
+<body>
+<div class="admin-layout">
+
+    <aside th:replace="~{fragments/layout :: barraLateral('consola')}"></aside>
+
+    <main class="admin-main">
+        <header th:replace="~{fragments/layout :: barraSuperior('Consola de seguimiento')}"></header>
+
+        <section class="admin-content">
+            <div class="admin-view consola" th:with="k=${consola.indicadores()}">
+
+                <div th:replace="~{fragments/layout :: mensajes}"></div>
+
+                <!-- ENCABEZADO -->
+                <div class="consola-encabezado">
+                    <div>
+                        <span class="section-label"
+                            th:text="'CENTRO DE MONITOREO · ' + (${consola.empresa()} != null ? ${#strings.toUpperCase(consola.empresa())} : 'MI EMPRESA')">CENTRO DE MONITOREO</span>
+                        <h2>Consola de concientización</h2>
+                        <p>Estado de la capacitación en seguridad de los estudiantes de tu empresa.</p>
+                    </div>
+                    <div class="consola-estado">
+                        <span class="pulso" aria-hidden="true"></span>
+                        <span>Monitoreo activo</span>
+                        <time th:text="'Actualizado ' + ${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy HH:mm')}">Actualizado</time>
+                    </div>
+                </div>
+
+                <div class="admin-alert admin-alert-error" th:if="${sesion.empresaId() == null}">
+                    Tu cuenta no tiene una empresa asignada. Comunícate con el administrador.
+                </div>
+
+                <!-- FILA 1: CUMPLIMIENTO GENERAL + INDICADORES -->
+                <div class="consola-kpis">
+
+                    <article class="consola-panel kpi-hero"
+                        th:attr="data-nivel=${k.porcentajeGeneral() >= 80 ? 'al-dia' : (k.porcentajeGeneral() >= 50 ? 'avanzando' : (k.porcentajeGeneral() > 0 ? 'riesgo' : 'critico'))}">
+                        <div class="anillo" role="img"
+                            th:attr="aria-label='Cumplimiento general: ' + ${k.porcentajeGeneral()} + ' por ciento'">
+                            <svg viewBox="0 0 42 42" aria-hidden="true">
+                                <circle class="anillo-fondo" cx="21" cy="21" r="15.915"></circle>
+                                <circle class="anillo-valor" cx="21" cy="21" r="15.915" pathLength="100"
+                                    th:attr="stroke-dasharray=${k.porcentajeGeneral()} + ' ' + ${100 - k.porcentajeGeneral()}"></circle>
+                            </svg>
+                            <strong th:text="${k.porcentajeGeneral()} + '%'">0%</strong>
+                        </div>
+                        <div>
+                            <span class="kpi-titulo">CUMPLIMIENTO GENERAL</span>
+                            <p class="kpi-detalle">
+                                <b th:text="${k.completadas()}">0</b> de <b th:text="${k.asignaciones()}">0</b>
+                                capacitaciones completadas
+                            </p>
+                            <span class="chip-nivel"
+                                th:text="${k.porcentajeGeneral() >= 80 ? '✓ Nivel saludable' : (k.porcentajeGeneral() >= 50 ? '◐ En avance' : '⚠ Requiere atención')}">Estado</span>
+                        </div>
+                    </article>
+
+                    <article class="consola-panel kpi">
+                        <span class="kpi-titulo">ESTUDIANTES</span>
+                        <strong th:text="${k.estudiantes()}">0</strong>
+                        <small th:text="${k.estudiantesActivos()} + ' activos'">0 activos</small>
+                    </article>
+                    <article class="consola-panel kpi">
+                        <span class="kpi-titulo">LECCIONES COMPLETADAS</span>
+                        <strong th:text="${k.leccionesCompletadas()}">0</strong>
+                        <small>Total registrado</small>
+                    </article>
+                    <article class="consola-panel kpi">
+                        <span class="kpi-titulo">PROMEDIO EVALUACIONES</span>
+                        <strong th:text="${k.evaluacionesPresentadas() == 0} ? '—' : ${k.promedioEvaluaciones()} + '%'">0%</strong>
+                        <small th:text="${k.evaluacionesPresentadas()} + ' evaluación(es) presentada(s)'">0</small>
+                    </article>
+                    <article class="consola-panel kpi">
+                        <span class="kpi-titulo">TASA DE APROBACIÓN</span>
+                        <strong th:text="${k.evaluacionesPresentadas() == 0} ? '—' : ${k.tasaAprobacion()} + '%'">0%</strong>
+                        <small>Último intento de cada evaluación</small>
+                    </article>
+                    <article class="consola-panel kpi" th:classappend="${k.estudiantesCriticos() > 0} ? 'kpi-alerta'">
+                        <span class="kpi-titulo">ALERTAS CRÍTICAS</span>
+                        <strong th:text="${k.estudiantesCriticos()}">0</strong>
+                        <small th:text="${k.estudiantesCriticos() > 0} ? '⚠ Estudiantes sin avance' : '✓ Sin alertas'">Sin alertas</small>
+                    </article>
+                </div>
+
+                <!-- FILA 2: TORTAS + ACTIVIDAD -->
+                <div class="consola-graficas">
+
+                    <!-- Torta: estado de las asignaciones -->
+                    <article class="consola-panel" th:with="seg=${consola.estadoAsignaciones()}">
+                        <header class="panel-titulo">
+                            <span class="section-label">ASIGNACIONES</span>
+                            <h3>Estado de las capacitaciones</h3>
+                        </header>
+                        <div class="torta-bloque">
+                            <div th:replace="~{fragments/graficas :: torta(${seg}, ${k.asignaciones()}, 'asignaciones')}"></div>
+                            <ul th:replace="~{fragments/graficas :: leyenda(${seg})}"></ul>
+                        </div>
+                    </article>
+
+                    <!-- Torta: nivel de riesgo de los estudiantes -->
+                    <article class="consola-panel" th:with="seg=${consola.nivelesRiesgo()}">
+                        <header class="panel-titulo">
+                            <span class="section-label">RIESGO</span>
+                            <h3>Estudiantes por nivel</h3>
+                        </header>
+                        <div class="torta-bloque">
+                            <div th:replace="~{fragments/graficas :: torta(${seg}, ${k.estudiantes()}, 'estudiantes')}"></div>
+                            <ul th:replace="~{fragments/graficas :: leyenda(${seg})}"></ul>
+                        </div>
+                        <p class="panel-nota">Crítico: 0 % · En riesgo: menos de 50 % · Avanzando: menos de 100 %</p>
+                    </article>
+
+                    <!-- Columnas: actividad de los últimos 14 días -->
+                    <article class="consola-panel">
+                        <header class="panel-titulo">
+                            <span class="section-label">ACTIVIDAD</span>
+                            <h3>Últimos 14 días</h3>
+                        </header>
+                        <div class="columnas" role="img"
+                            th:attr="aria-label='Actividad diaria: ' + ${#strings.listJoin(consola.actividad().![eventos()], ', ')}">
+                            <div class="columna" th:each="d : ${consola.actividad()}"
+                                th:attr="data-tip=${#temporals.format(d.fecha(), 'EEE dd/MM')} + ': ' + ${d.eventos()} + ' evento(s)'">
+                                <span class="columna-barra" th:style="'height:' + ${d.eventos() == 0 ? 0 : (d.alturaRelativa() < 4 ? 4 : d.alturaRelativa())} + '%'"></span>
+                            </div>
+                        </div>
+                        <div class="columnas-eje">
+                            <span th:text="${#temporals.format(consola.actividad()[0].fecha(), 'dd/MM')}">inicio</span>
+                            <span>Hoy</span>
+                        </div>
+                        <p class="panel-nota">Lecciones completadas y evaluaciones presentadas por día.</p>
+                    </article>
+                </div>
+
+                <!-- FILA 3: AVANCE POR CAPACITACIÓN + REGISTRO DE EVENTOS -->
+                <div class="consola-detalle">
+
+                    <article class="consola-panel">
+                        <header class="panel-titulo">
+                            <span class="section-label">CAPACITACIONES</span>
+                            <h3>Avance por capacitación</h3>
+                        </header>
+                        <p class="vacio" th:if="${#lists.isEmpty(consola.porCapacitacion())}">
+                            Todavía no hay capacitaciones asignadas.
+                        </p>
+                        <ul class="barras">
+                            <li th:each="c : ${consola.porCapacitacion()}"
+                                th:attr="data-tip=${c.titulo()} + ': ' + ${c.completadas()} + ' de ' + ${c.asignadas()} + ' completadas'">
+                                <div class="barra-texto">
+                                    <span class="barra-titulo">
+                                        <span class="tipo" th:text="${c.tipo()}">Curso</span>
+                                        <span th:text="${c.titulo()}">Título</span>
+                                    </span>
+                                    <b th:text="${c.porcentaje()} + '%'">0%</b>
+                                </div>
+                                <div class="barra-pista">
+                                    <span class="barra-valor" th:style="'width:' + ${c.porcentaje()} + '%'"></span>
+                                </div>
+                                <small th:text="${c.completadas()} + ' de ' + ${c.asignadas()} + ' estudiante(s)'">0 de 0</small>
+                            </li>
+                        </ul>
+                    </article>
+
+                    <article class="consola-panel registro">
+                        <header class="panel-titulo">
+                            <span class="section-label">REGISTRO DE EVENTOS</span>
+                            <h3>Actividad reciente</h3>
+                        </header>
+                        <p class="vacio" th:if="${#lists.isEmpty(consola.eventos())}">
+                            Sin eventos todavía. Aparecerán cuando los estudiantes avancen.
+                        </p>
+                        <ol class="eventos" th:unless="${#lists.isEmpty(consola.eventos())}">
+                            <li th:each="e : ${consola.eventos()}" th:classappend="'sev-' + ${e.severidad()}">
+                                <time th:text="${#temporals.format(e.fecha(), 'dd/MM HH:mm')}">fecha</time>
+                                <span class="sev"
+                                    th:text="${e.severidad() == 'ok'} ? 'OK' : (${e.severidad() == 'warn'} ? 'ALERTA' : 'INFO')">INFO</span>
+                                <span class="evento-texto">
+                                    <b th:text="${e.estudiante()}">Estudiante</b>
+                                    <span th:text="${e.descripcion()}">descripción</span>
+                                </span>
+                            </li>
+                        </ol>
+                    </article>
+                </div>
+
+                <!-- FILA 4: ESTUDIANTES PRIORIZADOS -->
+                <article class="consola-panel">
+                    <header class="panel-titulo panel-titulo-fila">
+                        <div>
+                            <span class="section-label">ESTUDIANTES</span>
+                            <h3>Prioridad de seguimiento</h3>
+                        </div>
+                        <a th:href="@{/asignaciones}" class="admin-secondary-button">Asignar capacitaciones</a>
+                    </header>
+                    <p class="vacio" th:if="${#lists.isEmpty(consola.estudiantes())}">
+                        Tu empresa todavía no tiene estudiantes. Créalos en la sección Estudiantes.
+                    </p>
+                    <div class="table-wrapper" th:unless="${#lists.isEmpty(consola.estudiantes())}">
+                        <table class="users-table consola-tabla">
+                            <thead>
+                                <tr>
+                                    <th>NIVEL</th>
+                                    <th>ESTUDIANTE</th>
+                                    <th>AVANCE</th>
+                                    <th>COMPLETADAS</th>
+                                    <th>ÚLTIMA ACTIVIDAD</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="f : ${consola.estudiantes()}">
+                                    <td>
+                                        <span class="nivel" th:classappend="'n-' + ${f.nivel()}">
+                                            <span class="nivel-icono" aria-hidden="true"
+                                                th:text="${f.nivel() == 'critico'} ? '!' : (${f.nivel() == 'riesgo'} ? '▲' : (${f.nivel() == 'avanzando'} ? '◐' : (${f.nivel() == 'al-dia'} ? '✓' : '–')))">!</span>
+                                            <span th:text="${f.nivelEtiqueta()}">Crítico</span>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <strong th:text="${f.nombre()}">Nombre</strong>
+                                        <small class="inactivo" th:unless="${f.activo()}">(inactivo)</small><br>
+                                        <small th:text="${f.correo()}">correo</small>
+                                    </td>
+                                    <td>
+                                        <div class="mini-progreso" th:if="${f.asignaciones() > 0}">
+                                            <span class="mini-pista"><span th:classappend="'n-' + ${f.nivel()}"
+                                                th:style="'width:' + ${f.porcentaje()} + '%'"></span></span>
+                                            <b th:text="${f.porcentaje()} + '%'">0%</b>
+                                        </div>
+                                        <small th:unless="${f.asignaciones() > 0}">—</small>
+                                    </td>
+                                    <td th:text="${f.completadas()} + ' / ' + ${f.asignaciones()}">0 / 0</td>
+                                    <td th:text="${f.ultimaActividad() != null} ? ${#temporals.format(f.ultimaActividad(), 'dd/MM/yyyy HH:mm')} : 'Sin actividad'">—</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- Tooltip compartido de las gráficas -->
+<div class="consola-tip" id="consolaTip" role="tooltip" hidden></div>
+
+
+<script>
+    // Tooltip: cualquier elemento con data-tip lo muestra al pasar el mouse o enfocarlo
+    (function () {
+        var tip = document.getElementById('consolaTip');
+        function mostrar(e) {
+            var el = e.target.closest('[data-tip]');
+            if (!el) { return; }
+            tip.textContent = el.getAttribute('data-tip');
+            tip.hidden = false;
+            mover(e);
+        }
+        function mover(e) {
+            if (tip.hidden) { return; }
+            var x = e.clientX, y = e.clientY;
+            if (x === undefined) {
+                var r = e.target.getBoundingClientRect();
+                x = r.left + r.width / 2; y = r.top;
+            }
+            var ancho = tip.offsetWidth;
+            tip.style.left = Math.min(Math.max(8, x - ancho / 2), window.innerWidth - ancho - 8) + 'px';
+            tip.style.top = Math.max(8, y - tip.offsetHeight - 12) + 'px';
+        }
+        function ocultar(e) {
+            if (e.target.closest('[data-tip]')) { tip.hidden = true; }
+        }
+        document.addEventListener('mouseover', mostrar);
+        document.addEventListener('mousemove', mover);
+        document.addEventListener('mouseout', ocultar);
+        document.addEventListener('focusin', mostrar);
+        document.addEventListener('focusout', ocultar);
+        // Las marcas de las gráficas se pueden enfocar con el teclado
+        document.querySelectorAll('.consola [data-tip]').forEach(function (el) {
+            el.setAttribute('tabindex', '0');
+        });
+    })();
+</script>
+</body>
+</html>
