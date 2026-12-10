@@ -8,6 +8,10 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+import java.text.NumberFormat;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
 /**
  * Envio de correos de la plataforma (Sesion 8).
  *
@@ -62,6 +66,32 @@ public class CorreoService {
                 + "Security Awareness Hub — Capacita · Concientiza · Protege";
 
         return enviar(correo, "Nueva capacitación asignada: " + titulo, texto);
+    }
+
+    /**
+     * Aviso al equipo de SAH de que una empresa compró un plan.
+     * De la tarjeta solo incluye la marca y los últimos 4 dígitos.
+     */
+    public boolean enviarAvisoCompraPlan(String destinatario, PlanAdquiridoEvento compra) {
+
+        NumberFormat pesos = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-CO"));
+        DateTimeFormatter fechaHora = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        DateTimeFormatter fecha = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+        String texto = "Nueva compra de plan en Security Awareness Hub.\n\n"
+                + "Empresa: " + compra.empresa() + " (NIT " + compra.nit() + ")\n"
+                + "Plan: " + compra.plan() + "\n"
+                + "Valor: " + pesos.format(compra.valor()) + "\n"
+                + "Vigente hasta: " + (compra.vigenteHasta() == null ? "—" : compra.vigenteHasta().format(fecha)) + "\n"
+                + "Fecha de compra: " + (compra.fechaCompra() == null ? "—" : compra.fechaCompra().format(fechaHora)) + "\n\n"
+                + "Comprado por: " + compra.comprador() + " <" + compra.correoComprador() + ">\n"
+                + "Tarjeta: " + compra.marcaTarjeta() + " terminada en " + compra.ultimosDigitos() + "\n\n"
+                + "Pago simulado: no se realizó ningún cobro real. Por seguridad, la "
+                + "plataforma no guarda el número completo de la tarjeta ni el CVV.\n\n"
+                + "Security Awareness Hub — Capacita · Concientiza · Protege";
+
+        return enviar(destinatario,
+                "Nueva compra: plan " + compra.plan() + " — " + compra.empresa(), texto);
     }
 
     boolean enviar(String destinatario, String asunto, String texto) {

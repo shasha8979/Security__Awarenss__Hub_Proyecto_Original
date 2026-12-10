@@ -102,45 +102,64 @@
 
     <build>
 
-        <!--
-            Además de src/main/resources, se copian a static/ los CSS e
-            imágenes del frontend original. Así las vistas Thymeleaf usan
-            exactamente los mismos archivos (una sola fuente de estilos):
-              frontend/Interface_Administrador/css -> /admin/css/
-              frontend/authentication/css          -> /auth/css/
-              frontend/authentication/assets       -> /auth/assets/
-              frontend/Landing_Page                -> /landing/ (página pública y curso)
-        -->
-        <resources>
-            <resource>
-                <directory>src/main/resources</directory>
-            </resource>
-            <resource>
-                <directory>${frontend.dir}/Interface_Administrador/css</directory>
-                <targetPath>static/admin/css</targetPath>
-            </resource>
-            <resource>
-                <directory>${frontend.dir}/authentication/css</directory>
-                <targetPath>static/auth/css</targetPath>
-            </resource>
-            <resource>
-                <directory>${frontend.dir}/authentication/assets</directory>
-                <targetPath>static/auth/assets</targetPath>
-            </resource>
-            <resource>
-                <directory>${frontend.dir}/Landing_Page</directory>
-                <targetPath>static/landing</targetPath>
-                <excludes>
-                    <exclude>text.txt</exclude>
-                    <exclude>Page_Readme.png</exclude>
-                </excludes>
-            </resource>
-        </resources>
-
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+
+            <!--
+                Además de src/main/resources, se copian a static/ los CSS e
+                imágenes del frontend original. Así las vistas Thymeleaf usan
+                exactamente los mismos archivos (una sola fuente de estilos):
+                  frontend/Interface_Administrador/css -> /admin/css/
+                  frontend/authentication/css          -> /auth/css/
+                  frontend/authentication/assets       -> /auth/assets/
+                  frontend/Landing_Page                -> /landing/ (página pública y curso)
+
+                Se hace con copy-resources (fase process-resources) y no con
+                <resources>: frontend/ está fuera de backend/spring-boot y, como
+                <resource>, el importador Maven de VS Code/Eclipse intenta
+                enlazar esas carpetas, falla ("Cannot create linked resource")
+                y deja el proyecto sin Java (cientos de errores falsos).
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copiar-frontend</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${frontend.dir}/Interface_Administrador/css</directory>
+                                    <targetPath>admin/css</targetPath>
+                                </resource>
+                                <resource>
+                                    <directory>${frontend.dir}/authentication/css</directory>
+                                    <targetPath>auth/css</targetPath>
+                                </resource>
+                                <resource>
+                                    <directory>${frontend.dir}/authentication/assets</directory>
+                                    <targetPath>auth/assets</targetPath>
+                                </resource>
+                                <resource>
+                                    <directory>${frontend.dir}/Landing_Page</directory>
+                                    <targetPath>landing</targetPath>
+                                    <excludes>
+                                        <exclude>text.txt</exclude>
+                                        <exclude>Page_Readme.png</exclude>
+                                    </excludes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

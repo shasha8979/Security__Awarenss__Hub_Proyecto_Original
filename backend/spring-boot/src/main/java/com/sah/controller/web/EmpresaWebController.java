@@ -4,6 +4,7 @@ import com.sah.dto.EmpresaRequestDTO;
 import com.sah.exception.RecursoNoEncontradoException;
 import com.sah.model.Empresa;
 import com.sah.service.EmpresaService;
+import com.sah.service.PlanService;
 
 import jakarta.validation.Valid;
 
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
 import java.util.Map;
 
 /** Página de empresas (equivale a empresas.php). Reglas en EmpresaService. */
@@ -26,9 +28,11 @@ import java.util.Map;
 public class EmpresaWebController {
 
     private final EmpresaService empresaService;
+    private final PlanService planService;
 
-    public EmpresaWebController(EmpresaService empresaService) {
+    public EmpresaWebController(EmpresaService empresaService, PlanService planService) {
         this.empresaService = empresaService;
+        this.planService = planService;
     }
 
     @GetMapping
@@ -38,6 +42,9 @@ public class EmpresaWebController {
             Model model) {
 
         model.addAttribute("empresas", empresaService.buscarEmpresas(search, estado));
+        // Plan de cada empresa (última compra) para la columna PLAN
+        model.addAttribute("compras", planService.ultimaCompraPorEmpresa());
+        model.addAttribute("hoy", LocalDate.now());
         model.addAttribute("search", search);
         model.addAttribute("estado", estado);
         return "empresas/lista";

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!--
+    Formulario de pago del plan (pago simulado).
+    El número de la tarjeta y el CVV nunca se vuelven a escribir en la
+    página: si hay un error, solo se conservan el titular y el vencimiento.
+-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: cabeza('Pago del plan', 'planes.css')}"></head>
+<body>
+<div class="admin-layout">
+
+    <aside th:replace="~{fragments/layout :: barraLateral('planes')}"></aside>
+
+    <main class="admin-main">
+        <header th:replace="~{fragments/layout :: barraSuperior('Planes de capacitación')}"></header>
+
+        <section class="admin-content">
+            <div class="admin-view">
+
+                <div class="dashboard-heading">
+                    <div>
+                        <span class="section-label">PAGO DEL PLAN</span>
+                        <h2 th:text="'Plan ' + ${plan.nombre}">Plan Básico</h2>
+                        <p>Registra la tarjeta con la que tu empresa pagará el plan.</p>
+                    </div>
+                </div>
+
+                <div class="admin-alert admin-alert-error" th:if="${errores['general']}" th:text="${errores['general']}"></div>
+
+                <div class="pago-layout">
+
+                    <!-- Resumen de la compra -->
+                    <div class="dashboard-card pago-resumen" style="padding:24px;">
+                        <span class="section-label">RESUMEN</span>
+                        <h3 th:text="${plan.nombre}">Básico</h3>
+                        <p class="plan-descripcion" th:text="${plan.descripcion}">Descripción</p>
+                        <dl>
+                            <dt>Estudiantes</dt>
+                            <dd th:text="${plan.esIlimitado()} ? 'Ilimitados' : 'Hasta ' + ${plan.maxEstudiantes}">Hasta 25</dd>
+                            <dt>Vigencia</dt>
+                            <dd th:text="${plan.duracionMeses} + ' meses'">12 meses</dd>
+                            <dt>Empresa</dt>
+                            <dd th:text="${sesion.empresa()}">Empresa</dd>
+                        </dl>
+                        <div class="pago-total">
+                            <span>Total</span>
+                            <span th:text="'$ ' + ${#numbers.formatDecimal(plan.precio, 1, 'POINT', 0, 'COMMA')}">$ 1.200.000</span>
+                        </div>
+                    </div>
+
+                    <!-- Datos de la tarjeta -->
+                    <div class="dashboard-card" style="padding:24px;">
+                        <span class="section-label">DATOS DE LA TARJETA</span>
+                        <div class="tarjetas-aceptadas" aria-label="Tarjetas aceptadas">
+                            <span>VISA</span>
+                            <span>MASTERCARD</span>
+                        </div>
+
+                        <form th:action="@{/planes/{id}/pago(id=${plan.id})}" method="post" autocomplete="on" novalidate>
+
+                            <div class="form-group" th:classappend="${errores['titular']} ? 'con-error'">
+                                <label for="titular">Nombre del titular</label>
+                                <input type="text" id="titular" name="titular" maxlength="100"
+                                       autocomplete="cc-name" th:value="${pago.titular()}"
+                                       placeholder="Como aparece en la tarjeta" required>
+                                <small class="field-hint" th:if="${errores['titular']}" th:text="${errores['titular']}"></small>
+                            </div>
+
+                            <div class="form-group" th:classappend="${errores['numero']} ? 'con-error'">
+                                <label for="numero">Número de la tarjeta</label>
+                                <!-- Nunca se rellena con lo enviado antes -->
+                                <input type="text" id="numero" name="numero" maxlength="23"
+                                       inputmode="numeric" autocomplete="cc-number"
+                                       placeholder="0000 0000 0000 0000" required>
+                                <small class="field-hint" th:if="${errores['numero']}" th:text="${errores['numero']}"></small>
+                            </div>
+
+                            <div class="pago-fila">
+                                <div class="form-group" th:classappend="${errores['vencimiento'] != null or errores['mesVencimiento'] != null} ? 'con-error'">
+                                    <label for="mesVencimiento">Mes</label>
+                                    <select id="mesVencimiento" name="mesVencimiento" autocomplete="cc-exp-month" required>
+                                        <option value="">MM</option>
+                                        <option th:each="m : ${meses}" th:value="${m}" th:text="${m}"
+                                                th:selected="${pago.mesVencimiento() == m}">01</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" th:classappend="${errores['vencimiento'] != null or errores['anioVencimiento'] != null} ? 'con-error'">
+                                    <label for="anioVencimiento">Año</label>
+                                    <select id="anioVencimiento" name="anioVencimiento" autocomplete="cc-exp-year" required>
+                                        <option value="">AAAA</option>
+                                        <option th:each="a : ${anios}" th:value="${a}" th:text="${a}"
+                                                th:selected="${pago.anioVencimiento() == a}">2027</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" th:classappend="${errores['cvv']} ? 'con-error'">
+                                    <label for="cvv">CVV</label>
+                                    <input type="password" id="cvv" name="cvv" maxlength="4"
+                                           inputmode="numeric" autocomplete="cc-csc" placeholder="123" required>
+                                </div>
+                            </div>
+                            <small class="field-hint"
+                                   th:if="${errores['vencimiento'] ?: errores['mesVencimiento'] ?: errores['anioVencimiento']}"
+                                   th:text="${errores['vencimiento'] ?: errores['mesVencimiento'] ?: errores['anioVencimiento']}"></small>
+                            <small class="field-hint" th:if="${errores['cvv']}" th:text="${errores['cvv']}"></small>
+
+                            <p class="pago-nota">
+                                Pago simulado del proyecto: no se cobra dinero real. Por seguridad,
+                                Security Awareness Hub no guarda el número completo de la tarjeta ni el
+                                CVV; solo la marca y los últimos 4 dígitos.
+                            </p>
+
+                            <div class="form-actions">
+                                <a th:href="@{/planes}" class="admin-secondary-button">Volver a los planes</a>
+                                <button type="submit" class="admin-button"
+                                        th:text="'Pagar $ ' + ${#numbers.formatDecimal(plan.precio, 1, 'POINT', 0, 'COMMA')}">Pagar</button>
+                            </div>
+                        </form>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

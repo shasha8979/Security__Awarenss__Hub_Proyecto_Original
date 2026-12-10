@@ -40,6 +40,13 @@
                     Tu cuenta no tiene una empresa asignada. Comunícate con el administrador.
                 </div>
 
+                <!-- Plan de capacitación: invita a elegir uno si no hay plan vigente -->
+                <div class="admin-alert admin-alert-success"
+                     th:if="${sesion.empresaId() != null and planVigente == null}">
+                    Tu empresa aún no tiene un plan de capacitación.
+                    <a th:href="@{/planes}" class="link-action">Ver los planes y elegir uno →</a>
+                </div>
+
                 <!-- FILA 1: CUMPLIMIENTO GENERAL + INDICADORES -->
                 <div class="consola-kpis">
 

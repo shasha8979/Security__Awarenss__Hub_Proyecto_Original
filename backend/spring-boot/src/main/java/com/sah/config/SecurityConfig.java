@@ -135,6 +135,9 @@ public class SecurityConfig {
                         .requestMatchers("/asignaciones/**")
                                 .hasAnyRole("ADMIN", "ADMIN_EMPRESA")
                         .requestMatchers("/seguimiento/**", "/consola/**").hasRole("ADMIN_EMPRESA")
+                        // Planes de capacitación y pago: solo el administrador de
+                        // empresa, para su propia empresa (PlanService lo verifica)
+                        .requestMatchers("/planes/**").hasRole("ADMIN_EMPRESA")
                         .requestMatchers("/mis-capacitaciones/**", "/curso/**").hasRole("EMPLEADO")
                         .anyRequest().authenticated())
                 .formLogin(form -> form

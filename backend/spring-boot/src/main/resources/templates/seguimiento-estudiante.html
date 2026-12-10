@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!--
+    Progreso detallado de un estudiante (administrador de empresa).
+    Cursos: lecciones vistas de la ruta y su evaluación final.
+    Evaluaciones: intentos, mejor nota, última nota y si aprobó.
+-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: cabeza('Progreso del estudiante', 'reportes.css')}"></head>
+<body>
+<div class="admin-layout">
+
+    <aside th:replace="~{fragments/layout :: barraLateral('seguimiento')}"></aside>
+
+    <main class="admin-main">
+        <header th:replace="~{fragments/layout :: barraSuperior('Seguimiento de estudiantes')}"></header>
+
+        <section class="admin-content">
+            <div class="admin-view" th:with="d=${detalle}">
+
+                <div class="dashboard-heading">
+                    <div>
+                        <span class="section-label">PROGRESO DEL ESTUDIANTE</span>
+                        <h2 th:text="${d.nombre()}">Nombre</h2>
+                        <p>
+                            <span th:text="${d.correo()}">correo</span> ·
+                            <span class="badge" th:classappend="${d.estado() == 'Activo'} ? 'badge-activo' : 'badge-inactivo'"
+                                  th:text="${d.estado()}">Activo</span>
+                        </p>
+                    </div>
+                    <a th:href="@{/seguimiento}" class="admin-secondary-button">← Volver a Seguimiento</a>
+                </div>
+
+                <!-- Resumen -->
+                <div class="dashboard-panel report-results" style="margin-bottom:24px;">
+                    <div class="panel-header">
+                        <div>
+                            <span class="section-label">RESUMEN</span>
+                            <h3>Cómo va</h3>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="users-table reports-table">
+                            <thead>
+                                <tr>
+                                    <th>ASIGNADAS</th>
+                                    <th>COMPLETADAS</th>
+                                    <th>% COMPLETADO</th>
+                                    <th>EVAL. PRESENTADAS</th>
+                                    <th>APROBADAS</th>
+                                    <th>PROMEDIO</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td th:text="${#lists.size(d.capacitaciones())}">0</td>
+                                    <td th:text="${d.completadas()}">0</td>
+                                    <td>
+                                        <div class="progress-container">
+                                            <div class="progress-bar"><span th:style="'width:' + ${d.porcentajeCompletado()} + '%'"></span></div>
+                                            <span th:text="${d.porcentajeCompletado()} + '%'">0%</span>
+                                        </div>
+                                    </td>
+                                    <td th:text="${d.evaluacionesPresentadas()}">0</td>
+                                    <td th:text="${d.evaluacionesAprobadas()}">0</td>
+                                    <td th:text="${d.promedioEvaluaciones() != null} ? ${d.promedioEvaluaciones()} + ' / 100' : '—'">—</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Detalle por capacitación -->
+                <div class="dashboard-panel report-results">
+                    <div class="panel-header">
+                        <div>
+                            <span class="section-label">CAPACITACIONES</span>
+                            <h3>Cursos y evaluaciones asignados</h3>
+                        </div>
+                        <span class="card-period" th:text="${#lists.size(d.capacitaciones())} + ' asignada(s)'">0</span>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(d.capacitaciones())}">
+                        <div class="empty-icon">▤</div>
+                        <p>Este estudiante todavía no tiene capacitaciones asignadas.</p>
+                    </div>
+
+                    <div class="table-wrapper" th:unless="${#lists.isEmpty(d.capacitaciones())}">
+                        <table class="users-table reports-table">
+                            <thead>
+                                <tr>
+                                    <th>CAPACITACIÓN</th>
+                                    <th>ESTADO</th>
+                                    <th>LECCIONES VISTAS</th>
+                                    <th>EVALUACIÓN</th>
+                                    <th>RESULTADO</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="c : ${d.capacitaciones()}">
+                                    <td>
+                                        <strong th:text="${c.titulo()}">Curso</strong><br>
+                                        <small th:text="(${c.esCurso()} ? 'Curso' : 'Evaluación') + ' · asignado el '
+                                                        + ${c.fechaAsignacion() != null ? #temporals.format(c.fechaAsignacion(), 'dd/MM/yyyy') : '—'}">Curso</small>
+                                    </td>
+                                    <td><span class="badge"
+                                              th:classappend="${c.estado() == 'completado'} ? 'badge-activo' : (${c.estado() == 'progreso'} ? 'badge-progreso' : 'badge-inactivo')"
+                                              th:text="${c.estadoTexto()}">Pendiente</span></td>
+                                    <td>
+                                        <th:block th:if="${c.esCurso() and c.leccionesTotal() > 0}">
+                                            <div class="progress-container">
+                                                <div class="progress-bar"><span th:style="'width:' + ${c.porcentajeLecciones()} + '%'"></span></div>
+                                                <span th:text="${c.leccionesCompletadas()} + ' de ' + ${c.leccionesTotal()}">0 de 0</span>
+                                            </div>
+                                        </th:block>
+                                        <small th:unless="${c.esCurso() and c.leccionesTotal() > 0}">No aplica</small>
+                                    </td>
+                                    <td>
+                                        <!-- En un curso: su evaluación final. En una evaluación suelta: solo el mínimo -->
+                                        <th:block th:if="${c.evaluacion() != null and c.esCurso()}">
+                                            <span th:text="${c.evaluacion()}">Evaluación final</span><br>
+                                        </th:block>
+                                        <small th:if="${c.evaluacion() != null}" th:text="'Aprueba con ' + ${c.minimo()}">Aprueba con 70</small>
+                                        <small th:if="${c.evaluacion() == null}">Sin evaluación</small>
+                                    </td>
+                                    <td>
+                                        <!-- Mejor nota, si aprobó, intentos y última nota -->
+                                        <th:block th:if="${c.mejorPuntaje() != null}">
+                                            <strong th:text="${c.mejorPuntaje()} + ' / 100'">80 / 100</strong>
+                                            <span class="badge" th:classappend="${c.aprobado()} ? 'badge-activo' : 'badge-inactivo'"
+                                                  th:text="${c.aprobado()} ? 'Aprobó' : 'No ha aprobado'">Aprobó</span><br>
+                                            <small th:text="${c.intentos()} + (${c.intentos() == 1} ? ' intento' : ' intentos')
+                                                            + ' · última ' + ${c.ultimoPuntaje()} + ' el '
+                                                            + ${#temporals.format(c.ultimoIntento(), 'dd/MM/yyyy')}">2 intentos</small>
+                                        </th:block>
+                                        <small th:if="${c.mejorPuntaje() == null and c.evaluacion() != null}">Sin presentar</small>
+                                        <small th:if="${c.evaluacion() == null}">—</small>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

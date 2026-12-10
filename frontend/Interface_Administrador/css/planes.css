@@ -1,0 +1,226 @@
+/* =========================================================
+   PLANES DE CAPACITACIÓN Y PAGO (planes/lista.html, planes/pago.html)
+   Usa los colores del tema (tema-sah.css), que se carga después.
+========================================================= */
+
+/* ---------- Plan actual ---------- */
+
+.plan-actual {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 22px;
+    margin-bottom: 24px;
+    border: 1px solid var(--sah-border-strong);
+    border-radius: var(--sah-radius-lg);
+    background: var(--sah-primary-soft);
+}
+
+.plan-actual strong {
+    color: var(--sah-primary);
+}
+
+.plan-actual-detalle {
+    color: var(--sah-text-2, #a7b3ae);
+    font-size: 14px;
+}
+
+/* ---------- Tarjetas de planes ---------- */
+
+.planes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 20px;
+}
+
+.plan-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 26px 24px;
+    border: 1px solid var(--sah-border);
+    border-radius: var(--sah-radius-lg);
+    background: var(--sah-surface);
+}
+
+.plan-card.destacado {
+    border-color: var(--sah-border-strong);
+    box-shadow: 0 0 0 1px var(--sah-border-strong), 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.plan-card.actual {
+    border-color: var(--sah-primary);
+}
+
+.plan-etiqueta {
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--sah-primary-soft);
+    color: var(--sah-primary);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.plan-card h3 {
+    margin: 0;
+    font-size: 22px;
+}
+
+.plan-precio {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--sah-text);
+}
+
+.plan-precio small {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--sah-text-3, #6f7c77);
+}
+
+.plan-descripcion {
+    margin: 0;
+    color: var(--sah-text-2, #a7b3ae);
+    line-height: 1.5;
+}
+
+.plan-datos {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    font-size: 14px;
+}
+
+.plan-datos li::before {
+    content: "✓ ";
+    color: var(--sah-primary);
+    font-weight: 700;
+}
+
+.plan-aviso {
+    margin: 0;
+    color: var(--sah-warning);
+    font-size: 13px;
+}
+
+.plan-card .admin-button,
+.plan-card .admin-secondary-button {
+    margin-top: auto;
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+}
+
+.plan-card .admin-button[aria-disabled="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* ---------- Formulario de pago ---------- */
+
+.pago-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.pago-resumen dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 16px;
+    margin: 16px 0 0;
+}
+
+.pago-resumen dt {
+    color: var(--sah-text-3, #6f7c77);
+}
+
+.pago-resumen dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+}
+
+.pago-total {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--sah-border);
+    display: flex;
+    justify-content: space-between;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.tarjetas-aceptadas {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.tarjetas-aceptadas span {
+    padding: 4px 10px;
+    border: 1px solid var(--sah-border);
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.pago-fila {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+}
+
+.pago-nota {
+    margin: 18px 0 0;
+    padding: 12px 14px;
+    border-radius: var(--sah-radius);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed var(--sah-border);
+    color: var(--sah-text-2, #a7b3ae);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Campo con error: en el formulario de pago los textos de ayuda solo
+   aparecen cuando hay un error, por eso van en rojo */
+.form-group.con-error input,
+.form-group.con-error select {
+    border-color: var(--sah-danger) !important;
+}
+
+.pago-layout .field-hint {
+    display: block;
+    margin-top: 6px;
+    color: var(--sah-danger);
+}
+
+/* ---------- Celular ---------- */
+
+@media (max-width: 800px) {
+    .pago-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    .pago-fila {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .pago-fila .form-group:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .plan-card {
+        padding: 22px 18px;
+    }
+}
