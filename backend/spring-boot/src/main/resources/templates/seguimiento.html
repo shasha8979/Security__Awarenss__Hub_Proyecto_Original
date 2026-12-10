@@ -60,6 +60,7 @@
                         <div>
                             <span class="section-label">ESTUDIANTES</span>
                             <h3>Avance por estudiante</h3>
+                            <small>Haz clic en un estudiante para ver sus lecciones y sus notas.</small>
                         </div>
                         <span class="card-period" th:text="${#lists.size(estudiantes)} + ' estudiante(s)'">0</span>
                     </div>
@@ -86,7 +87,10 @@
                                 <tr th:each="e : ${estudiantes}"
                                     th:with="pct=${e.asignaciones() == 0 ? 0 : e.completadas() * 100 / e.asignaciones()}">
                                     <td>
-                                        <strong th:text="${e.nombre()}">Nombre</strong><br>
+                                        <a class="link-action" th:href="@{/seguimiento/estudiantes/{id}(id=${e.usuarioId()})}"
+                                           title="Ver el progreso detallado">
+                                            <strong th:text="${e.nombre()}">Nombre</strong>
+                                        </a><br>
                                         <small th:text="${e.correo()}">correo</small>
                                     </td>
                                     <td><span class="badge" th:classappend="${e.estado() == 'Activo'} ? 'badge-activo' : 'badge-inactivo'"

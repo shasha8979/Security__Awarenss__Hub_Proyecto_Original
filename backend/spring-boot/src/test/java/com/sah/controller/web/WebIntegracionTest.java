@@ -269,10 +269,18 @@ class WebIntegracionTest {
     }
 
     @Test
-    @DisplayName("CSRF: un POST sin token se rechaza (403)")
+    @DisplayName("CSRF: un POST sin token se rechaza (cierra la sesión, va al login) y no cambia nada")
     void csrfObligatorio() throws Exception {
-        mvc.perform(post("/cursos/" + curso.getId() + "/estado").with(comoAdmin))
-                .andExpect(status().isForbidden());
+        // SecurityConfig: un token CSRF ausente o vencido no muestra 403; invalida
+        // la sesión y envía al login (p. ej. la app se reinició con la página abierta)
+        mvc.perform(post("/cursos/" + curso.getId() + "/estado").with(comoAdmin)
+                        .param("estado", "inactivo"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+
+        // La petición no se procesó: el curso sigue activo
+        assertEquals(Curso.EstadoCurso.activo,
+                cursoRepository.findById(curso.getId()).orElseThrow().getEstado());
     }
 
     // ---------- Cada página se renderiza con los CSS del frontend ----------
@@ -321,7 +329,8 @@ class WebIntegracionTest {
         mvc.perform(get("/mis-capacitaciones").with(comoEstudiante))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(curso.getTitulo())))
-                .andExpect(content().string(containsString("Iniciar")));
+                // Asignación pendiente: el botón de la ruta de aprendizaje dice "Comenzar"
+                .andExpect(content().string(containsString("Comenzar")));
     }
 
     // ---------- Formularios: validación (DTO + @Valid) y mensajes flash ----------

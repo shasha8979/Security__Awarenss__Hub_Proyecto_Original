@@ -24,7 +24,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         ReporteWebController.class,
         SeguimientoWebController.class,
         MisCapacitacionesWebController.class,
-        RutaAprendizajeWebController.class
+        RutaAprendizajeWebController.class,
+        PlanWebController.class
 })
 public class DatosComunesWebAdvice {
 

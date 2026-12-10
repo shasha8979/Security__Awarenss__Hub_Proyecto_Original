@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!-- Planes de capacitación: el administrador de empresa elige uno -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: cabeza('Planes', 'planes.css')}"></head>
+<body>
+<div class="admin-layout">
+
+    <aside th:replace="~{fragments/layout :: barraLateral('planes')}"></aside>
+
+    <main class="admin-main">
+        <header th:replace="~{fragments/layout :: barraSuperior('Planes de capacitación')}"></header>
+
+        <section class="admin-content">
+            <div class="admin-view">
+
+                <div th:replace="~{fragments/layout :: mensajes}"></div>
+
+                <div class="dashboard-heading">
+                    <div>
+                        <span class="section-label">PLANES DE CAPACITACIÓN</span>
+                        <h2>Elige el plan de tu empresa</h2>
+                        <p>Todos incluyen las rutas de aprendizaje, las evaluaciones y los reportes de avance.
+                            Tu empresa tiene <strong th:text="${estudiantesActivos}">0</strong> estudiantes activos.</p>
+                    </div>
+                </div>
+
+                <div class="admin-alert admin-alert-error" th:if="${sesion.empresaId() == null}">
+                    Tu cuenta no tiene una empresa asignada. Comunícate con el administrador.
+                </div>
+
+                <!-- Plan vigente -->
+                <div class="plan-actual" th:if="${planVigente != null}">
+                    <div>
+                        <span class="section-label">PLAN ACTUAL</span>
+                        <div>Tu empresa tiene el plan <strong th:text="${planVigente.plan.nombre}">Básico</strong></div>
+                        <div class="plan-actual-detalle"
+                             th:text="'Vigente hasta el ' + ${#temporals.format(planVigente.vigenteHasta, 'dd/MM/yyyy')}
+                                      + ' · ' + ${planVigente.marcaTarjeta.etiqueta()} + ' terminada en ' + ${planVigente.ultimosDigitos}">
+                            Vigente hasta …
+                        </div>
+                    </div>
+                    <span class="plan-actual-detalle">Puedes cambiar a otro plan cuando quieras.</span>
+                </div>
+
+                <div class="planes-grid">
+                    <article class="plan-card" th:each="plan, iter : ${planes}"
+                             th:with="esActual=${planVigente != null and planVigente.plan.id == plan.id},
+                                      noAlcanza=${!plan.esIlimitado() and estudiantesActivos > plan.maxEstudiantes}"
+                             th:classappend="${esActual} ? 'actual' : (${iter.index == 1} ? 'destacado' : '')">
+
+                        <span class="plan-etiqueta" th:if="${esActual}">TU PLAN ACTUAL</span>
+                        <span class="plan-etiqueta" th:if="${!esActual and iter.index == 1}">MÁS ELEGIDO</span>
+
+                        <h3 th:text="${plan.nombre}">Básico</h3>
+
+                        <div class="plan-precio">
+                            <span th:text="'$ ' + ${#numbers.formatDecimal(plan.precio, 1, 'POINT', 0, 'COMMA')}">$ 1.200.000</span>
+                            <small th:text="'/ ' + ${plan.duracionMeses} + ' meses'">/ 12 meses</small>
+                        </div>
+
+                        <p class="plan-descripcion" th:text="${plan.descripcion}">Descripción</p>
+
+                        <ul class="plan-datos">
+                            <li th:text="${plan.esIlimitado()} ? 'Estudiantes ilimitados'
+                                         : 'Hasta ' + ${plan.maxEstudiantes} + ' estudiantes'">Hasta 25 estudiantes</li>
+                            <li th:text="'Vigencia de ' + ${plan.duracionMeses} + ' meses'">Vigencia de 12 meses</li>
+                            <li>Pago con Visa o Mastercard</li>
+                        </ul>
+
+                        <p class="plan-aviso" th:if="${noAlcanza}"
+                           th:text="'Tu empresa ya tiene ' + ${estudiantesActivos} + ' estudiantes activos: este plan no alcanza.'">
+                            Este plan no alcanza.
+                        </p>
+
+                        <a class="admin-button" th:href="@{/planes/{id}/pago(id=${plan.id})}"
+                           th:attr="aria-disabled=${noAlcanza or sesion.empresaId() == null} ? 'true' : 'false'"
+                           th:text="${esActual} ? 'Renovar este plan' : 'Elegir este plan'">Elegir este plan</a>
+                    </article>
+                </div>
+
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

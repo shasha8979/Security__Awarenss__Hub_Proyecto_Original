@@ -31,6 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+# Generados por VS Code (bin/) y por Vaadin (src/main/frontend/, rama Andres)
+bin/
+src/main/frontend/
 
 # Credenciales locales
 .env

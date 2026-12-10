@@ -71,6 +71,11 @@ USE security_awareness_hub;
 -- Los textos de este archivo (tildes, ñ) se envían en UTF-8
 SET NAMES utf8mb4;
 
+-- Modo estricto (el que trae MySQL 8 por defecto). El my.ini de XAMPP lo
+-- desactiva y entonces MariaDB, en lugar de rechazar un dato inválido, lo
+-- recorta o lo deja vacío sin avisar. Solo afecta a esta sesión.
+SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
+
 
 -- ============================================================
 -- 0. BORRAR TABLAS (en orden inverso a sus dependencias)
@@ -81,6 +86,8 @@ SET NAMES utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS compras_plan;
+DROP TABLE IF EXISTS planes;
 DROP TABLE IF EXISTS intentos_evaluacion;
 DROP TABLE IF EXISTS lecciones_completadas;
 DROP TABLE IF EXISTS lecciones;
@@ -418,6 +425,80 @@ CREATE TABLE intentos_evaluacion (
         ON DELETE RESTRICT,
 
     CONSTRAINT chk_intentos_puntaje CHECK (puntaje BETWEEN 0 AND 100)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
+
+
+-- ============================================================
+-- PLANES DE CAPACITACIÓN  -> entidad Plan
+-- ============================================================
+-- Lo que la empresa puede adquirir. max_estudiantes NULL = ilimitado.
+
+CREATE TABLE planes (
+    id               INT           NOT NULL AUTO_INCREMENT,
+    nombre           VARCHAR(60)   NOT NULL,
+    descripcion      VARCHAR(255)  NOT NULL,
+    max_estudiantes  INT           NULL DEFAULT NULL,
+    duracion_meses   INT           NOT NULL,
+    precio           DECIMAL(12,2) NOT NULL,
+    estado           ENUM('activo', 'inactivo') NOT NULL DEFAULT 'activo',
+
+    CONSTRAINT pk_planes PRIMARY KEY (id),
+    CONSTRAINT uq_planes_nombre UNIQUE (nombre),
+    CONSTRAINT chk_planes_valores CHECK (
+        precio >= 0
+        AND duracion_meses > 0
+        AND (max_estudiantes IS NULL OR max_estudiantes > 0)
+    )
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
+
+
+-- ============================================================
+-- COMPRAS DE PLAN (depende de empresas, planes y usuarios)
+--    -> entidad CompraPlan
+-- ============================================================
+-- Pago SIMULADO: la aplicación valida la tarjeta (Visa o Mastercard,
+-- dígito de control Luhn, vencimiento y CVV) pero NO guarda el número
+-- completo ni el CVV (norma PCI DSS): solo la marca y los últimos 4
+-- dígitos, que bastan para identificar la tarjeta en un comprobante.
+-- valor guarda el precio del momento: si el plan cambia de precio, la
+-- compra conserva lo que se pagó.
+
+CREATE TABLE compras_plan (
+    id                INT           NOT NULL AUTO_INCREMENT,
+    empresa_id        INT           NOT NULL,
+    plan_id           INT           NOT NULL,
+    usuario_id        INT           NOT NULL,
+    titular           VARCHAR(100)  NOT NULL,
+    marca_tarjeta     ENUM('visa', 'mastercard') NOT NULL,
+    ultimos_digitos   VARCHAR(4)    NOT NULL,
+    valor             DECIMAL(12,2) NOT NULL,
+    fecha_compra      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    vigente_hasta     DATE          NOT NULL,
+
+    CONSTRAINT pk_compras_plan PRIMARY KEY (id),
+    INDEX idx_compras_empresa_fecha (empresa_id, fecha_compra),
+
+    CONSTRAINT fk_compras_empresa
+        FOREIGN KEY (empresa_id) REFERENCES empresas (id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_compras_plan
+        FOREIGN KEY (plan_id) REFERENCES planes (id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_compras_usuario
+        FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+
+    CONSTRAINT chk_compras_ultimos CHECK (ultimos_digitos REGEXP '^[0-9]{4}$'),
+    CONSTRAINT chk_compras_valor CHECK (valor >= 0),
+    -- Sin modo estricto, una marca no válida se guardaría vacía ('')
+    CONSTRAINT chk_compras_marca CHECK (marca_tarjeta IN ('visa', 'mastercard'))
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_unicode_ci;
@@ -1386,6 +1467,20 @@ UNION ALL SELECT @p8, 'Borrar mi cuenta de correo', 0, 4
 WHERE t.pregunta_id IS NOT NULL;
 
 
+-- 6.7 Planes de capacitación (precios de ejemplo en pesos colombianos;
+--     se cambian aquí o directamente en la tabla)
+INSERT INTO planes (id, nombre, descripcion, max_estudiantes, duracion_meses, precio, estado) VALUES
+    (1, 'Básico',
+        'Hasta 25 estudiantes. Todas las rutas de aprendizaje, evaluaciones y reportes de avance.',
+        25, 12, 1200000.00, 'activo'),
+    (2, 'Profesional',
+        'Hasta 100 estudiantes. Todo lo del Básico más carga masiva por CSV y consola de seguimiento.',
+        100, 12, 3900000.00, 'activo'),
+    (3, 'Empresarial',
+        'Estudiantes ilimitados. Todo lo del Profesional más acompañamiento en la implementación.',
+        NULL, 12, 8500000.00, 'activo');
+
+
 -- ============================================================
 -- 7. VERIFICACIÓN (cantidad de filas por tabla)
 -- ============================================================
@@ -1398,7 +1493,8 @@ UNION ALL SELECT 'asignaciones', COUNT(*) FROM asignaciones
 UNION ALL SELECT 'preguntas',    COUNT(*) FROM preguntas
 UNION ALL SELECT 'opciones',     COUNT(*) FROM opciones
 UNION ALL SELECT 'modulos',      COUNT(*) FROM modulos
-UNION ALL SELECT 'lecciones',    COUNT(*) FROM lecciones;
+UNION ALL SELECT 'lecciones',    COUNT(*) FROM lecciones
+UNION ALL SELECT 'planes',       COUNT(*) FROM planes;
 
 
 -- ============================================================

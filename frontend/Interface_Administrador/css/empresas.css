@@ -249,6 +249,13 @@ body {
         box-shadow var(--transition);
 }
 
+/* La tarjeta de la tabla no es una tarjeta de estadística: su contenido
+   (título, tabla y pie) va en columna, no en fila. En fila la tabla
+   quedaba recortada y no se veían PLAN, ESTADO ni ACCIONES. */
+.dashboard-card.users-table-card {
+    display: block;
+}
+
 .dashboard-card:hover {
     border-color: rgba(0, 255, 136, 0.48);
 

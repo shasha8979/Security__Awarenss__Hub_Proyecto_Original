@@ -27,6 +27,9 @@ public interface UsuarioRepository
     // Comprobar si un correo ya está registrado
     boolean existsByCorreo(String correo);
 
+    /** Estudiantes activos de una empresa (cupo de los planes). */
+    long countByEmpresa_IdAndRolAndEstado(Integer empresaId, String rol, String estado);
+
     // Comprobar correo duplicado al editar
     boolean existsByCorreoAndIdNot(String correo, Integer id);
 

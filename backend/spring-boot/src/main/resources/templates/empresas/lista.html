@@ -55,13 +55,14 @@
                                     <th>NIT</th>
                                     <th>TIPO</th>
                                     <th>TELÉFONO</th>
+                                    <th>PLAN</th>
                                     <th>ESTADO</th>
                                     <th>ACCIONES</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr th:if="${#lists.isEmpty(empresas)}">
-                                    <td colspan="6" class="loading-users">No se encontraron empresas.</td>
+                                    <td colspan="7" class="loading-users">No se encontraron empresas.</td>
                                 </tr>
                                 <tr th:each="e : ${empresas}">
                                     <td>
@@ -71,6 +72,15 @@
                                     <td th:text="${e.nit}">NIT</td>
                                     <td th:text="${#strings.capitalize(e.tipo.name())}">Privada</td>
                                     <td th:text="${e.telefono != null and !#strings.isEmpty(e.telefono)} ? ${e.telefono} : '—'">—</td>
+                                    <!-- Último plan comprado por la empresa (PlanService) -->
+                                    <td th:with="compra=${compras[e.id]}">
+                                        <small th:if="${compra == null}">Sin plan</small>
+                                        <th:block th:if="${compra != null}">
+                                            <strong th:text="${compra.plan.nombre}">Básico</strong><br>
+                                            <small th:text="(${compra.estaVigente(hoy)} ? 'Hasta ' : 'Venció el ')
+                                                            + ${#temporals.format(compra.vigenteHasta, 'dd/MM/yyyy')}">Hasta …</small>
+                                        </th:block>
+                                    </td>
                                     <td>
                                         <span class="badge" th:classappend="'badge-' + ${e.estado.name()}"
                                             th:text="${e.estado.name() == 'activo'} ? 'Activa' : 'Inactiva'">Activa</span>

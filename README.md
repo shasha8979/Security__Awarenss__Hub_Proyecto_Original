@@ -32,7 +32,8 @@ La migración a **Java 21 + Spring Boot 4** (API REST + páginas Thymeleaf con e
 | Cursos, evaluaciones, empresas, usuarios | CRUD con validación, roles y desactivación (sin borrado) |
 | Carga masiva por CSV | Registrar estudiantes desde un archivo; cada uno recibe su contraseña temporal por correo |
 | Asignaciones | Asignar cursos o evaluaciones; aviso por correo; el estudiante registra su avance |
-| Reportes | Avance por curso, por empresa y por estudiante |
+| Reportes | Avance por curso, por empresa y por estudiante; el administrador de empresa abre el detalle de cada estudiante (lecciones vistas, notas, intentos y si aprobó) |
+| Planes de capacitación | El administrador de empresa elige un plan y lo paga con Visa o Mastercard (pago simulado: solo se guardan la marca y los últimos 4 dígitos); el equipo de SAH recibe un correo con cada compra |
 
 **Ejecutar** (XAMPP con MariaDB encendido):
 
@@ -42,7 +43,7 @@ La migración a **Java 21 + Spring Boot 4** (API REST + páginas Thymeleaf con e
 #   database/crear_usuario_app.sql        (cambia antes la clave)
 cd backend\spring-boot
 copy .env.example .env                  # escribe DB_PASSWORD
-.\mvnw.cmd clean test                   # 49 pruebas
+.\mvnw.cmd clean test                   # 87 pruebas
 .\mvnw.cmd spring-boot:run              # http://localhost:8080
 ```
 
@@ -65,7 +66,7 @@ backend/spring-boot/        Aplicación Java (Spring Boot)
 │   ├── service/            Reglas de negocio
 │   ├── repository/  model/  dto/  exception/  notificacion/
 ├── src/main/resources/templates/   Vistas HTML (Thymeleaf)
-└── src/test/               49 pruebas automáticas
+└── src/test/               87 pruebas automáticas
 frontend/                   Diseño: CSS, imágenes y landing (los usa la app Java)
 ├── Interface_Administrador/css/    Estilos del panel
 ├── authentication/css, assets/     Estilos e imágenes del login
