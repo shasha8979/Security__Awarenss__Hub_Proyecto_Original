@@ -71,6 +71,11 @@ USE security_awareness_hub;
 -- Los textos de este archivo (tildes, ñ) se envían en UTF-8
 SET NAMES utf8mb4;
 
+-- Modo estricto (el que trae MySQL 8 por defecto). El my.ini de XAMPP lo
+-- desactiva y entonces MariaDB, en lugar de rechazar un dato inválido, lo
+-- recorta o lo deja vacío sin avisar. Solo afecta a esta sesión.
+SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
+
 
 -- ============================================================
 -- 0. BORRAR TABLAS (en orden inverso a sus dependencias)
@@ -491,7 +496,9 @@ CREATE TABLE compras_plan (
         ON DELETE RESTRICT,
 
     CONSTRAINT chk_compras_ultimos CHECK (ultimos_digitos REGEXP '^[0-9]{4}$'),
-    CONSTRAINT chk_compras_valor CHECK (valor >= 0)
+    CONSTRAINT chk_compras_valor CHECK (valor >= 0),
+    -- Sin modo estricto, una marca no válida se guardaría vacía ('')
+    CONSTRAINT chk_compras_marca CHECK (marca_tarjeta IN ('visa', 'mastercard'))
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_unicode_ci;
