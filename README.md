@@ -38,9 +38,7 @@ La migración a **Java 21 + Spring Boot 4** (API REST + páginas Thymeleaf con e
 
 ```powershell
 # Importar en phpMyAdmin, en orden:
-#   database/security_awareness_hub.sql
-#   database/migracion_001_roles_empresas_asignaciones.sql
-#   database/migracion_002_ruta_aprendizaje.sql   (ruta de Phishing)
+#   database/security_awareness_hub.sql   (script único: tablas, rutas y datos de prueba)
 #   database/crear_usuario_app.sql        (cambia antes la clave)
 cd backend\spring-boot
 copy .env.example .env                  # escribe DB_PASSWORD

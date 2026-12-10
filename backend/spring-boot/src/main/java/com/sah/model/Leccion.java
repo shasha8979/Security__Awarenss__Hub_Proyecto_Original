@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 
 /**
  * Lección de un módulo. El contenido es texto con un formato sencillo
- * (ver database/migracion_002_ruta_aprendizaje.sql) que la vista
+ * (ver database/security_awareness_hub.sql, sección 5D) que la vista
  * muestra siempre como texto, nunca como HTML.
  */
 @Entity
