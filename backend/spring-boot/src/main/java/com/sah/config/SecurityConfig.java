@@ -123,13 +123,18 @@ public class SecurityConfig {
                         // Landing, login y estilos (CSS del frontend): públicos
                         .requestMatchers("/", "/login", "/landing/**", "/admin/css/**",
                                 "/auth/**", "/error").permitAll()
+                        // Usuarios: la carga por CSV es solo del administrador; el
+                        // administrador de empresa gestiona los estudiantes de su
+                        // empresa (UsuarioService restringe empresa y rol)
+                        .requestMatchers("/usuarios/carga-csv").hasRole("ADMIN")
+                        .requestMatchers("/usuarios/**").hasAnyRole("ADMIN", "ADMIN_EMPRESA")
                         // Administración del sistema: solo administrador
-                        .requestMatchers("/panel/**", "/usuarios/**", "/empresas/**", "/cursos/**",
+                        .requestMatchers("/panel/**", "/empresas/**", "/cursos/**",
                                 "/evaluaciones/**", "/reportes/**").hasRole("ADMIN")
                         // Asignaciones: administrador y administrador de empresa
                         .requestMatchers("/asignaciones/**")
                                 .hasAnyRole("ADMIN", "ADMIN_EMPRESA")
-                        .requestMatchers("/seguimiento/**").hasRole("ADMIN_EMPRESA")
+                        .requestMatchers("/seguimiento/**", "/consola/**").hasRole("ADMIN_EMPRESA")
                         .requestMatchers("/mis-capacitaciones/**", "/curso/**").hasRole("EMPLEADO")
                         .anyRequest().authenticated())
                 .formLogin(form -> form

@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * Un bloque del contenido de una lección, ya interpretado para la vista.
  *
- * Formato del texto guardado (ver migracion_002_ruta_aprendizaje.sql):
+ * Formato del texto guardado (ver database/security_awareness_hub.sql, sección 5D):
  * bloques separados por una línea en blanco; "# " subtítulo, "- " lista,
  * "> " recuadro destacado, "! " recuadro de ejemplo; lo demás es párrafo.
  *

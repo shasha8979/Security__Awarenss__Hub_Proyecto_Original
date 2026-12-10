@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Gráficas reutilizables (consola del administrador de empresa).
+     torta(segmentos, total, unidad): anillo SVG con data-tip por segmento.
+     leyenda(segmentos): nombre, cantidad y porcentaje de cada color. -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Torta de anillo: cada segmento es un arco del mismo círculo (circunferencia = 100).
+     Se deja un pequeño hueco entre segmentos para separarlos visualmente. -->
+<div th:fragment="torta(segmentos, total, unidad)" class="torta" role="img"
+    th:attr="aria-label=${total} + ' ' + ${unidad} + ': ' + ${#strings.listJoin(segmentos.![etiqueta() + ' ' + cantidad()], ', ')}">
+    <svg viewBox="0 0 42 42" aria-hidden="true">
+        <circle class="torta-fondo" cx="21" cy="21" r="15.915"></circle>
+        <th:block th:each="s : ${segmentos}" th:if="${s.cantidad() > 0}"
+            th:with="largo=${s.porcentaje() >= 100 ? 100 : (s.porcentaje() > 1.2 ? s.porcentaje() - 1.2 : s.porcentaje())}">
+            <circle class="torta-segmento" cx="21" cy="21" r="15.915" pathLength="100"
+                th:classappend="'c-' + ${s.clave()}"
+                th:attr="stroke-dasharray=${largo} + ' ' + ${100 - largo},
+                         stroke-dashoffset=${25 - s.inicio()},
+                         data-tip=${s.etiqueta()} + ': ' + ${s.cantidad()} + ' (' + ${s.porcentajeEntero()} + '%)'"></circle>
+        </th:block>
+    </svg>
+    <div class="torta-centro">
+        <strong th:text="${total}">0</strong>
+        <span th:text="${unidad}">total</span>
+    </div>
+</div>
+
+<ul th:fragment="leyenda(segmentos)" class="leyenda">
+    <li th:each="s : ${segmentos}" th:classappend="${s.cantidad() == 0} ? 'cero'">
+        <span class="muestra" th:classappend="'c-' + ${s.clave()}" aria-hidden="true"></span>
+        <span class="leyenda-etiqueta" th:text="${s.etiqueta()}">Etiqueta</span>
+        <b th:text="${s.cantidad()}">0</b>
+        <small th:text="${s.porcentajeEntero()} + '%'">0%</small>
+    </li>
+</ul>
+
+</body>
+</html>

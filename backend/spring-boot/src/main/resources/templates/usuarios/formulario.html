@@ -69,24 +69,37 @@
                             <small class="field-hint" th:if="${errores['password']}" th:text="${errores['password']}"></small>
                         </div>
 
-                        <div class="form-group">
-                            <label for="usuarioRol">Rol</label>
-                            <select id="usuarioRol" name="rol" required>
-                                <option value="empleado" th:selected="${usuario.rol() == 'empleado'}">Estudiante</option>
-                                <option value="admin_empresa" th:selected="${usuario.rol() == 'admin_empresa'}">Administrador de empresa</option>
-                                <option value="admin" th:selected="${usuario.rol() == 'admin'}">Administrador del sistema</option>
-                            </select>
-                        </div>
+                        <!-- Administrador del sistema: elige rol y empresa -->
+                        <th:block th:if="${sesion.esAdmin()}">
+                            <div class="form-group">
+                                <label for="usuarioRol">Rol</label>
+                                <select id="usuarioRol" name="rol" required>
+                                    <option value="empleado" th:selected="${usuario.rol() == 'empleado'}">Estudiante</option>
+                                    <option value="admin_empresa" th:selected="${usuario.rol() == 'admin_empresa'}">Administrador de empresa</option>
+                                    <option value="admin" th:selected="${usuario.rol() == 'admin'}">Administrador del sistema</option>
+                                </select>
+                            </div>
 
-                        <div class="form-group">
-                            <label for="usuarioEmpresa">Empresa</label>
-                            <select id="usuarioEmpresa" name="empresaId">
-                                <option value="">Sin empresa (solo administrador del sistema)</option>
-                                <option th:each="e : ${empresas}" th:value="${e.id}" th:text="${e.nombre}"
-                                    th:selected="${usuario.empresaId() == e.id}">Empresa</option>
-                            </select>
-                            <small class="field-hint">Obligatoria para estudiantes y administradores de empresa.</small>
-                        </div>
+                            <div class="form-group">
+                                <label for="usuarioEmpresa">Empresa</label>
+                                <select id="usuarioEmpresa" name="empresaId">
+                                    <option value="">Sin empresa (solo administrador del sistema)</option>
+                                    <option th:each="e : ${empresas}" th:value="${e.id}" th:text="${e.nombre}"
+                                        th:selected="${usuario.empresaId() == e.id}">Empresa</option>
+                                </select>
+                                <small class="field-hint">Obligatoria para estudiantes y administradores de empresa.</small>
+                            </div>
+                        </th:block>
+
+                        <!-- Administrador de empresa: siempre estudiante de su empresa
+                             (el servidor lo fija igual aunque se cambien estos campos) -->
+                        <th:block th:unless="${sesion.esAdmin()}">
+                            <input type="hidden" name="rol" value="empleado">
+                            <div class="form-group">
+                                <label>Rol y empresa</label>
+                                <p class="field-hint" th:text="'Estudiante de ' + ${sesion.empresa()}">Estudiante</p>
+                            </div>
+                        </th:block>
 
                         <div class="form-group" th:if="${id != null}">
                             <label for="usuarioEstado">Estado</label>

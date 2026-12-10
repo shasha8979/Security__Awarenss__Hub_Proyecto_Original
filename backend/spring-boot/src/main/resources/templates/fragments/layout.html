@@ -79,8 +79,14 @@
         <!-- Administrador de empresa -->
         <th:block th:if="${sesion.esAdminEmpresa()}">
             <span class="navigation-title">MI EMPRESA</span>
+            <a th:href="@{/consola}" th:classappend="${vista == 'consola'} ? 'active'" class="nav-item">
+                <span class="nav-icon">◈</span><span>Consola</span>
+            </a>
             <a th:href="@{/seguimiento}" th:classappend="${vista == 'seguimiento'} ? 'active'" class="nav-item">
                 <span class="nav-icon">▦</span><span>Seguimiento</span>
+            </a>
+            <a th:href="@{/usuarios}" th:classappend="${vista == 'usuarios'} ? 'active'" class="nav-item">
+                <span class="nav-icon">♙</span><span>Estudiantes</span>
             </a>
             <a th:href="@{/asignaciones}" th:classappend="${vista == 'asignaciones'} ? 'active'" class="nav-item">
                 <span class="nav-icon">◉</span><span>Asignaciones</span>

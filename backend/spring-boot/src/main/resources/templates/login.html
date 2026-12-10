@@ -72,7 +72,7 @@
                                     </svg>
                                 </span>
                                 <input type="email" id="username" name="username"
-                                    placeholder="Ingresa tu correo" required autofocus>
+                                    placeholder="Ingresa tu correo" autocomplete="username" required autofocus>
                             </div>
                         </div>
 
@@ -86,8 +86,16 @@
                                         <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
                                     </svg>
                                 </span>
-                                <input type="password" id="password" name="password"
-                                    placeholder="Ingresa tu contraseña" required>
+                                <input type="password" id="password" name="password" class="con-boton"
+                                    placeholder="Ingresa tu contraseña" autocomplete="current-password" required>
+                                <button type="button" class="toggle-password" id="togglePassword"
+                                    aria-label="Mostrar contraseña" aria-pressed="false">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                </button>
                             </div>
                         </div>
 
@@ -95,13 +103,38 @@
 
                     </form>
 
-                    <a th:href="@{/landing/index.html}" class="back-link">← Volver al inicio</a>
+                    <a th:href="@{/landing/index.html}" class="back-link">
+                        <span aria-hidden="true">←</span> Volver al inicio
+                    </a>
+
+                    <p class="login-footer-note">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"></path>
+                        </svg>
+                        Conexión protegida. Nunca compartas tu contraseña.
+                    </p>
 
                 </div>
             </section>
 
         </section>
     </main>
+
+    <script>
+        // Mostrar / ocultar la contraseña
+        (function () {
+            var boton = document.getElementById('togglePassword');
+            var campo = document.getElementById('password');
+            boton.addEventListener('click', function () {
+                var visible = campo.type === 'password';
+                campo.type = visible ? 'text' : 'password';
+                boton.setAttribute('aria-pressed', String(visible));
+                boton.setAttribute('aria-label', visible ? 'Ocultar contraseña' : 'Mostrar contraseña');
+                campo.focus();
+            });
+        })();
+    </script>
 
 </body>
 </html>

@@ -70,7 +70,6 @@ Análisis del ejercicio complementario "Gestor de Tareas" (Thymeleaf + login): [
 ```powershell
 # 1. Base de datos (XAMPP encendido): importar en este orden
 #    database/security_awareness_hub.sql
-#    database/migracion_001_roles_empresas_asignaciones.sql
 #    database/crear_usuario_app.sql   (cambiar la clave antes)
 # 2. Credenciales locales
 cd backend\spring-boot

@@ -1,6 +1,7 @@
 
 package com.sah.service;
 
+import com.sah.exception.AccesoDenegadoException;
 import com.sah.exception.DatoDuplicadoException;
 import com.sah.exception.RecursoNoEncontradoException;
 import com.sah.model.Empresa;
@@ -59,6 +60,102 @@ public class UsuarioService {
                                 .toLowerCase(Locale.ROOT).contains(buscado))
                 .sorted(java.util.Comparator.comparing(Usuario::getId))
                 .toList();
+    }
+
+    // ============================================================
+    // OPERACIONES SEGÚN QUIÉN LAS PIDE (páginas web de usuarios)
+    // ============================================================
+    // El administrador del sistema gestiona a todos. El administrador
+    // de empresa solo gestiona ESTUDIANTES de SU empresa: la empresa y
+    // el rol se fijan aquí, en el servidor, sin importar lo que llegue
+    // del formulario.
+
+    /** Lista de la página de usuarios: todos (admin) o los estudiantes de su empresa. */
+    @Transactional(readOnly = true)
+    public List<Usuario> buscarUsuariosComo(String correoSolicitante, String texto, String estado) {
+        Usuario solicitante = buscarPorCorreo(correoSolicitante);
+        List<Usuario> encontrados = buscarUsuarios(texto, estado);
+
+        if (!esAdminEmpresa(solicitante)) {
+            return encontrados;
+        }
+        Integer empresaId = empresaDe(solicitante).getId();
+        return encontrados.stream()
+                .filter(u -> "empleado".equals(u.getRol()))
+                .filter(u -> u.getEmpresa() != null && empresaId.equals(u.getEmpresa().getId()))
+                .toList();
+    }
+
+    /** Usuario a editar, si el solicitante puede gestionarlo. */
+    @Transactional(readOnly = true)
+    public Usuario buscarPorIdComo(Integer id, String correoSolicitante) {
+        Usuario usuario = buscarPorId(id);
+        verificarPuedeGestionar(buscarPorCorreo(correoSolicitante), usuario);
+        return usuario;
+    }
+
+    /** Empresas que puede elegir el solicitante en el formulario. */
+    @Transactional(readOnly = true)
+    public List<Empresa> listarEmpresasParaFormulario(String correoSolicitante) {
+        Usuario solicitante = buscarPorCorreo(correoSolicitante);
+        if (esAdminEmpresa(solicitante)) {
+            return List.of(empresaDe(solicitante));
+        }
+        return listarEmpresasActivas();
+    }
+
+    public Usuario registrarUsuarioComo(
+            Usuario usuario, String password, Integer empresaId, String correoSolicitante) {
+
+        Usuario solicitante = buscarPorCorreo(correoSolicitante);
+        if (esAdminEmpresa(solicitante)) {
+            usuario.setRol("empleado");
+            empresaId = empresaDe(solicitante).getId();
+        }
+        return registrarUsuario(usuario, password, empresaId);
+    }
+
+    public Usuario actualizarUsuarioComo(
+            Integer id, Usuario datos, String nuevaPassword, Integer empresaId,
+            String correoSolicitante) {
+
+        Usuario solicitante = buscarPorCorreo(correoSolicitante);
+        verificarPuedeGestionar(solicitante, buscarPorId(id));
+        if (esAdminEmpresa(solicitante)) {
+            datos.setRol("empleado");
+            empresaId = empresaDe(solicitante).getId();
+        }
+        return actualizarUsuario(id, datos, nuevaPassword, empresaId);
+    }
+
+    public Usuario establecerEstadoComo(Integer id, String estado, String correoSolicitante) {
+        verificarPuedeGestionar(buscarPorCorreo(correoSolicitante), buscarPorId(id));
+        return establecerEstado(id, estado, correoSolicitante);
+    }
+
+    private void verificarPuedeGestionar(Usuario solicitante, Usuario usuario) {
+        if (!esAdminEmpresa(solicitante)) {
+            return;
+        }
+        Integer empresaId = empresaDe(solicitante).getId();
+        boolean esSuEstudiante = "empleado".equals(usuario.getRol())
+                && usuario.getEmpresa() != null
+                && empresaId.equals(usuario.getEmpresa().getId());
+        if (!esSuEstudiante) {
+            throw new AccesoDenegadoException(
+                    "Solo puedes gestionar estudiantes de tu empresa.");
+        }
+    }
+
+    private static boolean esAdminEmpresa(Usuario usuario) {
+        return "admin_empresa".equals(usuario.getRol());
+    }
+
+    private static Empresa empresaDe(Usuario adminEmpresa) {
+        if (adminEmpresa.getEmpresa() == null) {
+            throw new AccesoDenegadoException("Tu cuenta no tiene una empresa asignada.");
+        }
+        return adminEmpresa.getEmpresa();
     }
 
     /** Usuario que inició sesión (con su empresa), para las páginas web. */

@@ -2,6 +2,7 @@ package com.sah.controller.web;
 
 import com.sah.dto.ResultadoCargaDTO;
 import com.sah.dto.UsuarioRequestDTO;
+import com.sah.exception.AccesoDenegadoException;
 import com.sah.exception.RecursoNoEncontradoException;
 import com.sah.service.CargaUsuariosCsvService;
 import com.sah.service.UsuarioService;
@@ -33,6 +34,11 @@ import java.util.Map;
  * el formulario se valida con UsuarioRequestDTO (@Valid) y todas las
  * reglas están en UsuarioService; el controlador no usa repositorios.
  * No se elimina: se desactiva (las asignaciones lo impiden).
+ *
+ * Acceso: administrador del sistema (todos los usuarios) y
+ * administrador de empresa (solo estudiantes de su empresa; las
+ * reglas están en los métodos "...Como" de UsuarioService).
+ * La carga por CSV es solo del administrador del sistema.
  */
 @Controller
 @RequestMapping("/usuarios")
@@ -54,9 +60,11 @@ public class UsuarioWebController {
     public String listar(
             @RequestParam(defaultValue = "") String search,
             @RequestParam(defaultValue = "todos") String estado,
+            Authentication autenticacion,
             Model model) {
 
-        model.addAttribute("usuarios", usuarioService.buscarUsuarios(search, estado));
+        model.addAttribute("usuarios",
+                usuarioService.buscarUsuariosComo(autenticacion.getName(), search, estado));
         model.addAttribute("search", search);
         model.addAttribute("estado", estado);
         return "usuarios/lista";
@@ -64,16 +72,21 @@ public class UsuarioWebController {
 
     // CREATE: formulario vacío
     @GetMapping("/nuevo")
-    public String nuevo(Model model) {
-        return formulario(model, UsuarioRequestDTO.vacio(), null, Map.of());
+    public String nuevo(Authentication autenticacion, Model model) {
+        return formulario(model, autenticacion, UsuarioRequestDTO.vacio(), null, Map.of());
     }
 
     // UPDATE: formulario con los datos actuales
     @GetMapping("/editar/{id}")
-    public String editar(@PathVariable Integer id, Model model, RedirectAttributes flash) {
+    public String editar(
+            @PathVariable Integer id,
+            Authentication autenticacion,
+            Model model,
+            RedirectAttributes flash) {
         try {
-            return formulario(model, UsuarioRequestDTO.desde(usuarioService.buscarPorId(id)), id, Map.of());
-        } catch (RecursoNoEncontradoException ex) {
+            return formulario(model, autenticacion, UsuarioRequestDTO.desde(
+                    usuarioService.buscarPorIdComo(id, autenticacion.getName())), id, Map.of());
+        } catch (RecursoNoEncontradoException | AccesoDenegadoException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
             return "redirect:/usuarios";
         }
@@ -85,26 +98,31 @@ public class UsuarioWebController {
             @RequestParam(required = false) Integer id,
             @Valid @ModelAttribute("usuario") UsuarioRequestDTO datos,
             BindingResult validacion,
+            Authentication autenticacion,
             Model model,
             RedirectAttributes flash) {
 
         if (validacion.hasErrors()) {
-            return formulario(model, datos, id, ErroresFormulario.de(validacion));
+            return formulario(model, autenticacion, datos, id, ErroresFormulario.de(validacion));
         }
 
+        String solicitante = autenticacion.getName();
         try {
             if (id == null) {
-                usuarioService.registrarUsuario(
-                        datos.aEntidad("activo"), datos.password(), datos.empresaId());
+                usuarioService.registrarUsuarioComo(
+                        datos.aEntidad("activo"), datos.password(), datos.empresaId(), solicitante);
                 flash.addFlashAttribute("mensaje", "Usuario creado correctamente.");
             } else {
-                String estadoActual = usuarioService.buscarPorId(id).getEstado();
-                usuarioService.actualizarUsuario(
-                        id, datos.aEntidad(estadoActual), datos.password(), datos.empresaId());
+                String estadoActual = usuarioService.buscarPorIdComo(id, solicitante).getEstado();
+                usuarioService.actualizarUsuarioComo(
+                        id, datos.aEntidad(estadoActual), datos.password(), datos.empresaId(), solicitante);
                 flash.addFlashAttribute("mensaje", "Usuario actualizado correctamente.");
             }
+        } catch (AccesoDenegadoException | RecursoNoEncontradoException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/usuarios";
         } catch (IllegalArgumentException ex) {
-            return formulario(model, datos, id, ErroresFormulario.general(ex.getMessage()));
+            return formulario(model, autenticacion, datos, id, ErroresFormulario.general(ex.getMessage()));
         }
 
         return "redirect:/usuarios";
@@ -119,10 +137,10 @@ public class UsuarioWebController {
             RedirectAttributes flash) {
 
         try {
-            usuarioService.establecerEstado(id, estado, autenticacion.getName());
+            usuarioService.establecerEstadoComo(id, estado, autenticacion.getName());
             flash.addFlashAttribute("mensaje",
                     "activo".equals(estado) ? "Usuario activado." : "Usuario desactivado.");
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | AccesoDenegadoException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/usuarios";
@@ -145,11 +163,16 @@ public class UsuarioWebController {
         return "redirect:/usuarios";
     }
 
-    private String formulario(Model model, UsuarioRequestDTO usuario, Integer id, Map<String, String> errores) {
+    private String formulario(
+            Model model,
+            Authentication autenticacion,
+            UsuarioRequestDTO usuario,
+            Integer id,
+            Map<String, String> errores) {
         model.addAttribute("usuario", usuario);
         model.addAttribute("id", id);
         model.addAttribute("errores", errores);
-        model.addAttribute("empresas", usuarioService.listarEmpresasActivas());
+        model.addAttribute("empresas", usuarioService.listarEmpresasParaFormulario(autenticacion.getName()));
         model.addAttribute("titulo", id == null ? "Nuevo usuario" : "Editar usuario");
         return "usuarios/formulario";
     }
