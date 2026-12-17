@@ -72,7 +72,7 @@
                                     <td th:text="${e.nit}">NIT</td>
                                     <td th:text="${#strings.capitalize(e.tipo.name())}">Privada</td>
                                     <td th:text="${e.telefono != null and !#strings.isEmpty(e.telefono)} ? ${e.telefono} : '—'">—</td>
-                                    <!-- Último plan comprado por la empresa (PlanService) -->
+                                    <!-- Último plan asignado (PlanService) y, si la empresa está activa, asignar otro -->
                                     <td th:with="compra=${compras[e.id]}">
                                         <small th:if="${compra == null}">Sin plan</small>
                                         <th:block th:if="${compra != null}">
@@ -80,6 +80,16 @@
                                             <small th:text="(${compra.estaVigente(hoy)} ? 'Hasta ' : 'Venció el ')
                                                             + ${#temporals.format(compra.vigenteHasta, 'dd/MM/yyyy')}">Hasta …</small>
                                         </th:block>
+                                        <form class="asignar-plan" th:if="${e.estado.name() == 'activo'}"
+                                              th:action="@{/empresas/{id}/plan(id=${e.id})}" method="post">
+                                            <select name="planId" th:attr="aria-label='Plan para ' + ${e.nombre}" required>
+                                                <option value="">Plan…</option>
+                                                <option th:each="p : ${planes}" th:value="${p.id}" th:text="${p.nombre}"
+                                                        th:selected="${compra != null and compra.plan.id == p.id}">Básico</option>
+                                            </select>
+                                            <button type="submit" class="admin-secondary-button"
+                                                    th:text="${compra == null} ? 'Asignar' : 'Renovar / cambiar'">Asignar</button>
+                                        </form>
                                     </td>
                                     <td>
                                         <span class="badge" th:classappend="'badge-' + ${e.estado.name()}"

@@ -51,6 +51,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "sah.correo.habilitado=true",
         "spring.mail.host=127.0.0.1",
         "spring.mail.port=3025",
+        // Sin usuario ni clave: no se heredan los de Gmail del .env local
+        "spring.mail.username=",
+        "spring.mail.password=",
         "spring.mail.properties.mail.smtp.auth=false",
         "spring.mail.properties.mail.smtp.starttls.enable=false"
 })

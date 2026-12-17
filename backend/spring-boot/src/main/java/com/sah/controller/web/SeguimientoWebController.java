@@ -62,7 +62,7 @@ public class SeguimientoWebController {
     @GetMapping("/consola")
     public String consola(@ModelAttribute("sesion") UsuarioSesionDTO sesion, Model model) {
         model.addAttribute("consola", consolaEmpresaService.generar(sesion.empresaId(), sesion.empresa()));
-        // Sin plan vigente, la consola invita a elegir uno (/planes)
+        // Sin plan vigente, la consola lo avisa y enlaza a Mi plan (/planes)
         model.addAttribute("planVigente", planService.planVigente(sesion.empresaId()).orElse(null));
         return "consola";
     }

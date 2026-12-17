@@ -84,8 +84,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr th:each="e : ${estudiantes}"
-                                    th:with="pct=${e.asignaciones() == 0 ? 0 : e.completadas() * 100 / e.asignaciones()}">
+                                <tr th:each="e : ${estudiantes}" th:with="pct=${e.porcentajeCompletado()}">
                                     <td>
                                         <a class="link-action" th:href="@{/seguimiento/estudiantes/{id}(id=${e.usuarioId()})}"
                                            title="Ver el progreso detallado">

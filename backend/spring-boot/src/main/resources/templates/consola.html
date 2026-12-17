@@ -40,11 +40,11 @@
                     Tu cuenta no tiene una empresa asignada. Comunícate con el administrador.
                 </div>
 
-                <!-- Plan de capacitación: invita a elegir uno si no hay plan vigente -->
+                <!-- Sin plan vigente: el equipo de SAH lo activa (Mi plan explica cómo) -->
                 <div class="admin-alert admin-alert-success"
                      th:if="${sesion.empresaId() != null and planVigente == null}">
-                    Tu empresa aún no tiene un plan de capacitación.
-                    <a th:href="@{/planes}" class="link-action">Ver los planes y elegir uno →</a>
+                    Tu empresa no tiene un plan de capacitación activo.
+                    <a th:href="@{/planes}" class="link-action">Ver mi plan →</a>
                 </div>
 
                 <!-- FILA 1: CUMPLIMIENTO GENERAL + INDICADORES -->

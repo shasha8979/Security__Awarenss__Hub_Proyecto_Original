@@ -457,24 +457,21 @@ CREATE TABLE planes (
 
 
 -- ============================================================
--- COMPRAS DE PLAN (depende de empresas, planes y usuarios)
+-- PLANES ASIGNADOS A LAS EMPRESAS (depende de empresas, planes y usuarios)
 --    -> entidad CompraPlan
 -- ============================================================
--- Pago SIMULADO: la aplicación valida la tarjeta (Visa o Mastercard,
--- dígito de control Luhn, vencimiento y CVV) pero NO guarda el número
--- completo ni el CVV (norma PCI DSS): solo la marca y los últimos 4
--- dígitos, que bastan para identificar la tarjeta en un comprobante.
--- valor guarda el precio del momento: si el plan cambia de precio, la
--- compra conserva lo que se pagó.
+-- La empresa elige el plan en el formulario público de contacto y paga
+-- por fuera de la plataforma. El administrador de SAH (usuario_id)
+-- registra aquí el plan desde la página Empresas. La plataforma no
+-- recibe pagos ni guarda datos de tarjetas.
+-- valor guarda el precio del momento: si el plan cambia de precio, el
+-- registro conserva lo que se acordó.
 
 CREATE TABLE compras_plan (
     id                INT           NOT NULL AUTO_INCREMENT,
     empresa_id        INT           NOT NULL,
     plan_id           INT           NOT NULL,
     usuario_id        INT           NOT NULL,
-    titular           VARCHAR(100)  NOT NULL,
-    marca_tarjeta     ENUM('visa', 'mastercard') NOT NULL,
-    ultimos_digitos   VARCHAR(4)    NOT NULL,
     valor             DECIMAL(12,2) NOT NULL,
     fecha_compra      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     vigente_hasta     DATE          NOT NULL,
@@ -495,10 +492,7 @@ CREATE TABLE compras_plan (
         ON UPDATE CASCADE
         ON DELETE RESTRICT,
 
-    CONSTRAINT chk_compras_ultimos CHECK (ultimos_digitos REGEXP '^[0-9]{4}$'),
-    CONSTRAINT chk_compras_valor CHECK (valor >= 0),
-    -- Sin modo estricto, una marca no válida se guardaría vacía ('')
-    CONSTRAINT chk_compras_marca CHECK (marca_tarjeta IN ('visa', 'mastercard'))
+    CONSTRAINT chk_compras_valor CHECK (valor >= 0)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_unicode_ci;
@@ -561,9 +555,13 @@ INSERT INTO evaluaciones (id, curso_id, titulo, descripcion, porcentaje_aprobaci
         'Comprueba que sabes crear y proteger contraseñas seguras.', 70, 'activo');
 
 -- 6.5 Asignaciones (solo a estudiantes)
--- Calificaciones de ejemplo (las dos evaluaciones exigen 70):
---   6: Carlos, 85 -> aprobada      7: María, 60 -> reprobada
---   8: Laura completó la evaluación y espera nota (botón "Calificar")
+-- El estado de cada una coincide con el avance de ejemplo de la sección
+-- 6.8 (lecciones vistas e intentos de evaluación; las dos exigen 70):
+--   1: Laura vio todo el curso y aprobó la evaluación final -> completado
+--   2: Laura presentó la evaluación y sacó 50              -> progreso
+--   3: Carlos vio 3 lecciones del curso                     -> progreso
+--   6: Carlos sacó 85 -> aprobada      7: María sacó 60 -> reprobada (progreso)
+--   8: Laura sacó 80 -> aprobada
 INSERT INTO asignaciones (id, usuario_id, curso_id, evaluacion_id, tipo, estado, calificacion) VALUES
     (1, 4, 1,    NULL, 'curso',      'completado', NULL),
     (2, 4, NULL, 1,    'evaluacion', 'progreso',   NULL),
@@ -571,8 +569,8 @@ INSERT INTO asignaciones (id, usuario_id, curso_id, evaluacion_id, tipo, estado,
     (4, 5, 2,    NULL, 'curso',      'pendiente',  NULL),
     (5, 7, 3,    NULL, 'curso',      'pendiente',  NULL),
     (6, 5, NULL, 1,    'evaluacion', 'completado', 85),
-    (7, 7, NULL, 2,    'evaluacion', 'completado', 60),
-    (8, 4, NULL, 2,    'evaluacion', 'completado', NULL);
+    (7, 7, NULL, 2,    'evaluacion', 'progreso',   NULL),
+    (8, 4, NULL, 2,    'evaluacion', 'completado', 80);
 
 
 -- ============================================================
@@ -1481,6 +1479,46 @@ INSERT INTO planes (id, nombre, descripcion, max_estudiantes, duracion_meses, pr
         NULL, 12, 8500000.00, 'activo');
 
 
+-- 6.8 Avance de ejemplo (coincide con los estados de 6.5), para que el
+--     Seguimiento y la Consola de la empresa no aparezcan vacíos.
+--     Los ids de lecciones y de la evaluación final se buscan por curso,
+--     porque se generan solos en 6.6.
+
+-- Laura (4): todas las lecciones de "Fundamentos de Ciberseguridad" (curso 1)
+INSERT INTO lecciones_completadas (usuario_id, leccion_id, fecha)
+SELECT 4, l.id, NOW() - INTERVAL 6 DAY
+FROM lecciones l
+JOIN modulos m ON m.id = l.modulo_id
+WHERE m.curso_id = 1;
+
+-- Carlos (5): las 3 primeras lecciones del mismo curso
+INSERT INTO lecciones_completadas (usuario_id, leccion_id, fecha)
+SELECT 5, t.id, NOW() - INTERVAL 2 DAY
+FROM (
+    SELECT l.id
+    FROM lecciones l
+    JOIN modulos m ON m.id = l.modulo_id
+    WHERE m.curso_id = 1
+    ORDER BY m.orden, l.orden
+    LIMIT 3
+) t;
+
+-- Intentos de evaluación (puntaje = correctas * 100 / total; aprueba con 70)
+INSERT INTO intentos_evaluacion (usuario_id, evaluacion_id, correctas, total, puntaje, aprobado, fecha)
+SELECT 4, e.id, 7, 8, 88, 1, NOW() - INTERVAL 5 DAY     -- Laura: evaluación final del curso 1
+FROM evaluaciones e
+WHERE e.curso_id = 1
+  AND EXISTS (SELECT 1 FROM preguntas p WHERE p.evaluacion_id = e.id)
+ORDER BY e.id
+LIMIT 1;
+
+INSERT INTO intentos_evaluacion (usuario_id, evaluacion_id, correctas, total, puntaje, aprobado, fecha) VALUES
+    (4, 1, 5, 10, 50, 0, NOW() - INTERVAL 4 DAY),   -- asignación 2: Laura, reprobada
+    (5, 1, 17, 20, 85, 1, NOW() - INTERVAL 3 DAY),  -- asignación 6: Carlos, aprobada
+    (7, 2, 6, 10, 60, 0, NOW() - INTERVAL 3 DAY),   -- asignación 7: María, reprobada
+    (4, 2, 8, 10, 80, 1, NOW() - INTERVAL 1 DAY);   -- asignación 8: Laura, aprobada
+
+
 -- ============================================================
 -- 7. VERIFICACIÓN (cantidad de filas por tabla)
 -- ============================================================
@@ -1494,7 +1532,9 @@ UNION ALL SELECT 'preguntas',    COUNT(*) FROM preguntas
 UNION ALL SELECT 'opciones',     COUNT(*) FROM opciones
 UNION ALL SELECT 'modulos',      COUNT(*) FROM modulos
 UNION ALL SELECT 'lecciones',    COUNT(*) FROM lecciones
-UNION ALL SELECT 'planes',       COUNT(*) FROM planes;
+UNION ALL SELECT 'planes',       COUNT(*) FROM planes
+UNION ALL SELECT 'lecciones_completadas', COUNT(*) FROM lecciones_completadas
+UNION ALL SELECT 'intentos_evaluacion',   COUNT(*) FROM intentos_evaluacion;
 
 
 -- ============================================================

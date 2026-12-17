@@ -30,6 +30,9 @@ class CorreoServiceTest {
         sender.setHost("127.0.0.1");
         sender.setPort(ServerSetupTest.SMTP.getPort());
         sender.setDefaultEncoding("UTF-8");
+        // Como en application.properties: sin esto Java busca el nombre del
+        // equipo por DNS en cada correo y en algunas redes tarda o falla
+        sender.getJavaMailProperties().setProperty("mail.smtp.localhost", "localhost");
         return sender;
     }
 

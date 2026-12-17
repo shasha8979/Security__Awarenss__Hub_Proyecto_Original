@@ -1459,4 +1459,24 @@ body.modal-open {
     #guardarEmpresa {
         width: 100%;
     }
-}   
+}
+
+
+/* Asignar plan desde Empresas (administrador de SAH) */
+.asignar-plan {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 6px;
+}
+
+.asignar-plan select {
+    min-width: 0;
+    padding: 4px 6px;
+    font-size: 0.85rem;
+}
+
+.asignar-plan .admin-secondary-button {
+    padding: 4px 10px;
+    font-size: 0.85rem;
+}

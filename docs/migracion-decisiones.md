@@ -82,3 +82,4 @@ copy .env.example .env      # y escribir DB_PASSWORD
 .\mvnw.cmd clean test
 .\mvnw.cmd spring-boot:run   # http://localhost:8080
 ```
+| D26 | 2026-12-17 | **Planes asignados por SAH en lugar de compra con tarjeta.** La empresa elige el plan en las tarjetas de la página principal y envía el formulario de contacto (`/contacto`), con verificación del correo por código. El equipo registra la empresa y le asigna el plan desde **Empresas** (`POST /empresas/{id}/plan`, solo rol admin); la empresa recibe un correo y ve **Mi plan** (`/planes`, solo consulta). Se quitaron el pago simulado, la validación de tarjetas y las columnas `titular`, `marca_tarjeta` y `ultimos_digitos` de `compras_plan` (reemplaza a D22) | Que la empresa comprara el plan desde su panel | Pedido del equipo: SAH hace el registro de cada empresa a partir de su solicitud, y no tiene sentido que una empresa ya registrada vuelva a elegir plan. La plataforma deja de recibir datos de tarjetas |

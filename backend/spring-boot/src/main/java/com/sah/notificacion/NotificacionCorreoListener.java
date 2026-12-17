@@ -2,7 +2,6 @@ package com.sah.notificacion;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -24,26 +23,21 @@ public class NotificacionCorreoListener {
     private static final Logger log = LoggerFactory.getLogger(NotificacionCorreoListener.class);
 
     private final CorreoService correoService;
-    private final String correoVentas;
 
-    public NotificacionCorreoListener(
-            CorreoService correoService,
-            @Value("${sah.correo.ventas:}") String correoVentas) {
+    public NotificacionCorreoListener(CorreoService correoService) {
         this.correoService = correoService;
-        this.correoVentas = correoVentas;
     }
 
-    /** Una empresa compró un plan: se avisa al equipo de SAH (MAIL_VENTAS). */
+    /** SAH le asignó un plan a una empresa: se le avisa al correo de la empresa. */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void alAdquirirPlan(PlanAdquiridoEvento evento) {
-        if (correoVentas == null || correoVentas.isBlank()) {
-            log.warn("Compra del plan {} por {}: no hay correo de ventas configurado "
-                    + "(MAIL_VENTAS o MAIL_FROM), no se envió el aviso.",
+    public void alAsignarPlan(PlanAsignadoEvento evento) {
+        if (evento.correoEmpresa() == null || evento.correoEmpresa().isBlank()) {
+            log.warn("Plan {} asignado a {}: la empresa no tiene correo, no se envió el aviso.",
                     evento.plan(), evento.empresa());
             return;
         }
-        correoService.enviarAvisoCompraPlan(correoVentas, evento);
+        correoService.enviarAvisoPlanAsignado(evento);
     }
 
     @Async

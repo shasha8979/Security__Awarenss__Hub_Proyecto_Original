@@ -111,8 +111,8 @@
                 </li>
 
                 <li>
-                    <a href="#contacto">
-                        Contacto
+                    <a href="#planes">
+                        Planes
                     </a>
                 </li>
 
@@ -1122,6 +1122,210 @@
 
 
         <!-- =================================================
+             PLANES
+             Los datos coinciden con la tabla planes de
+             database/security_awareness_hub.sql (nombre, cupo,
+             duración y precio). Si cambian allí, actualizar aquí.
+             Cada botón abre el formulario /contacto con el plan
+             ya seleccionado.
+        ================================================== -->
+
+        <section
+            id="planes"
+            class="plans-section"
+        >
+
+            <div class="container">
+
+
+                <!-- ENCABEZADO -->
+
+                <div class="row">
+
+                    <div class="col-12 col-lg-8">
+
+                        <div class="section-heading">
+
+                            <span class="section-label">
+                                PLANES
+                            </span>
+
+
+                            <h2>
+
+                                Elige el plan para
+
+                                <span>
+                                    tu empresa.
+                                </span>
+
+                            </h2>
+
+
+                            <p>
+
+                                Todos los planes incluyen las rutas de
+                                aprendizaje en ciberseguridad, las
+                                evaluaciones y el seguimiento del avance
+                                de tus colaboradores. Elige según el
+                                tamaño de tu equipo.
+
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- TARJETAS -->
+
+                <div class="row g-4">
+
+
+                    <!-- PLAN BÁSICO -->
+
+                    <div class="col-12 col-md-6 col-lg-4">
+
+                        <article class="plan-card">
+
+                            <h3 class="plan-name">
+                                Básico
+                            </h3>
+
+                            <p class="plan-audience">
+                                Para equipos pequeños que empiezan a
+                                construir su cultura de seguridad.
+                            </p>
+
+                            <div class="plan-price">
+                                $1.200.000
+                            </div>
+
+                            <span class="plan-period">
+                                COP · por 12 meses
+                            </span>
+
+                            <ul class="plan-features">
+                                <li>Hasta 25 estudiantes</li>
+                                <li>Todas las rutas de aprendizaje</li>
+                                <li>Evaluaciones con calificación automática</li>
+                                <li>Reportes de avance de tus estudiantes</li>
+                            </ul>
+
+                            <a
+                                href="/contacto?plan=B%C3%A1sico"
+                                class="final-cta-secondary"
+                            >
+                                Solicitar plan Básico
+                            </a>
+
+                        </article>
+
+                    </div>
+
+
+                    <!-- PLAN PROFESIONAL -->
+
+                    <div class="col-12 col-md-6 col-lg-4">
+
+                        <article class="plan-card plan-card-featured">
+
+                            <span class="plan-badge">
+                                RECOMENDADO
+                            </span>
+
+                            <h3 class="plan-name">
+                                Profesional
+                            </h3>
+
+                            <p class="plan-audience">
+                                Para empresas medianas que necesitan
+                                seguir de cerca a cada colaborador.
+                            </p>
+
+                            <div class="plan-price">
+                                $3.900.000
+                            </div>
+
+                            <span class="plan-period">
+                                COP · por 12 meses
+                            </span>
+
+                            <ul class="plan-features">
+                                <li>Hasta 100 estudiantes</li>
+                                <li>Todo lo del plan Básico</li>
+                                <li>Carga masiva de estudiantes por CSV</li>
+                                <li>Consola de seguimiento con el progreso de cada estudiante</li>
+                            </ul>
+
+                            <a
+                                href="/contacto?plan=Profesional"
+                                class="final-cta-button"
+                            >
+                                Solicitar plan Profesional
+                            </a>
+
+                        </article>
+
+                    </div>
+
+
+                    <!-- PLAN EMPRESARIAL -->
+
+                    <div class="col-12 col-md-6 col-lg-4">
+
+                        <article class="plan-card">
+
+                            <h3 class="plan-name">
+                                Empresarial
+                            </h3>
+
+                            <p class="plan-audience">
+                                Para organizaciones grandes que quieren
+                                acompañamiento en toda la implementación.
+                            </p>
+
+                            <div class="plan-price">
+                                $8.500.000
+                            </div>
+
+                            <span class="plan-period">
+                                COP · por 12 meses
+                            </span>
+
+                            <ul class="plan-features">
+                                <li>Estudiantes ilimitados</li>
+                                <li>Todo lo del plan Profesional</li>
+                                <li>Acompañamiento en la implementación</li>
+                            </ul>
+
+                            <a
+                                href="/contacto?plan=Empresarial"
+                                class="final-cta-secondary"
+                            >
+                                Solicitar plan Empresarial
+                            </a>
+
+                        </article>
+
+                    </div>
+
+                </div>
+
+
+                <p class="plans-note">
+                    Elige tu plan y déjanos los datos de tu empresa: nosotros hacemos el registro y te contactamos para activarlo.
+                </p>
+
+            </div>
+
+        </section>
+
+
+
+        <!-- =================================================
              CTA FINAL
         ================================================== -->
 
@@ -1160,6 +1364,13 @@
 
 
                     <div class="final-cta-actions">
+
+                        <a
+                            href="#planes"
+                            class="final-cta-button"
+                        >
+                            Elegir un plan
+                        </a>
 
                         <a
                             href="/login"
@@ -1328,8 +1539,8 @@
                     <ul class="footer-links">
 
                         <li>
-                            <a href="#contacto">
-                                Contacto
+                            <a href="#planes">
+                                Planes
                             </a>
                         </li>
 

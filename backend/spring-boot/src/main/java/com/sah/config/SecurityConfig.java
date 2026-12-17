@@ -1,5 +1,6 @@
 package com.sah.config;
 
+import com.sah.dto.SolicitudContactoDTO;
 import com.sah.service.UsuarioDetailsService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +22,8 @@ import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.csrf.CsrfException;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 
 @Configuration
@@ -123,6 +126,10 @@ public class SecurityConfig {
                         // Landing, login y estilos (CSS del frontend): públicos
                         .requestMatchers("/", "/login", "/landing/**", "/admin/css/**",
                                 "/auth/**", "/error").permitAll()
+                        // Formulario de contacto para empresas interesadas: público,
+                        // con CSRF y límite de envíos por IP (ContactoService)
+                        .requestMatchers("/contacto", "/contacto/verificar",
+                                "/contacto/reenviar", "/contacto/enviado").permitAll()
                         // Usuarios: la carga por CSV es solo del administrador; el
                         // administrador de empresa gestiona los estudiantes de su
                         // empresa (UsuarioService restringe empresa y rol)
@@ -155,8 +162,16 @@ public class SecurityConfig {
                         if (sesion != null) {
                             sesion.invalidate();
                         }
-                        boolean esLogout = "/logout".equals(peticion.getServletPath());
-                        respuesta.sendRedirect(peticion.getContextPath() + (esLogout ? "/login?logout" : "/login"));
+                        String ruta = peticion.getRequestURI().substring(peticion.getContextPath().length());
+                        String destino = switch (ruta) {
+                            case "/logout" -> "/login?logout";
+                            // Visitante sin cuenta: vuelve al formulario, no al login
+                            // (con el plan que traía el formulario, para no tener que elegirlo otra vez)
+                            case "/contacto" -> "/contacto?expirado" + planDelFormulario(peticion.getParameter("plan"));
+                            case "/contacto/verificar", "/contacto/reenviar" -> "/contacto?expirado";
+                            default -> "/login";
+                        };
+                        respuesta.sendRedirect(peticion.getContextPath() + destino);
                         return;
                     }
                     new AccessDeniedHandlerImpl().handle(peticion, respuesta, ex);
@@ -189,5 +204,12 @@ public class SecurityConfig {
 
     private static String json(String texto) {
         return texto == null ? "" : texto.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    /** "&plan=..." si el plan es uno de los ofrecidos; si no, nada (el formulario manda a elegirlo). */
+    private static String planDelFormulario(String plan) {
+        return plan != null && SolicitudContactoDTO.OPCIONES_PLAN.contains(plan)
+                ? "&plan=" + URLEncoder.encode(plan, StandardCharsets.UTF_8)
+                : "";
     }
 }

@@ -1,13 +1,16 @@
 package com.sah.controller.web;
 
 import com.sah.dto.EmpresaRequestDTO;
+import com.sah.exception.AccesoDenegadoException;
 import com.sah.exception.RecursoNoEncontradoException;
+import com.sah.model.CompraPlan;
 import com.sah.model.Empresa;
 import com.sah.service.EmpresaService;
 import com.sah.service.PlanService;
 
 import jakarta.validation.Valid;
 
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -20,12 +23,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 /** Página de empresas (equivale a empresas.php). Reglas en EmpresaService. */
 @Controller
 @RequestMapping("/empresas")
 public class EmpresaWebController {
+
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final EmpresaService empresaService;
     private final PlanService planService;
@@ -42,8 +48,9 @@ public class EmpresaWebController {
             Model model) {
 
         model.addAttribute("empresas", empresaService.buscarEmpresas(search, estado));
-        // Plan de cada empresa (última compra) para la columna PLAN
+        // Plan de cada empresa (último asignado) y planes para asignar, columna PLAN
         model.addAttribute("compras", planService.ultimaCompraPorEmpresa());
+        model.addAttribute("planes", planService.listarPlanesActivos());
         model.addAttribute("hoy", LocalDate.now());
         model.addAttribute("search", search);
         model.addAttribute("estado", estado);
@@ -103,6 +110,28 @@ public class EmpresaWebController {
             flash.addFlashAttribute("mensaje", estado == Empresa.EstadoEmpresa.activo
                     ? "Empresa activada." : "Empresa desactivada.");
         } catch (IllegalArgumentException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/empresas";
+    }
+
+    /**
+     * El administrador de SAH asigna (o renueva) el plan que la empresa
+     * eligió en el formulario de contacto. Reglas en PlanService.asignar.
+     */
+    @PostMapping("/{id}/plan")
+    public String asignarPlan(
+            @PathVariable Integer id,
+            @RequestParam(required = false) Integer planId,
+            Authentication autenticacion,
+            RedirectAttributes flash) {
+
+        try {
+            CompraPlan asignado = planService.asignar(autenticacion.getName(), id, planId);
+            flash.addFlashAttribute("mensaje", "Plan " + asignado.getPlan().getNombre() + " asignado a "
+                    + asignado.getEmpresa().getNombre() + ", vigente hasta el "
+                    + asignado.getVigenteHasta().format(FECHA) + ". Le avisamos por correo a la empresa.");
+        } catch (AccesoDenegadoException | IllegalArgumentException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/empresas";

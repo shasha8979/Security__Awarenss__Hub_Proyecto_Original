@@ -26,45 +26,46 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-import java.time.Year;
-import java.util.List;
-import java.util.Map;
+import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Compra de un plan de extremo a extremo: página -> seguridad -> servicio
- * -> MariaDB -> commit -> correo a SAH (GreenMail en el puerto 3025).
+ * Asignación de un plan de extremo a extremo: el administrador de SAH lo
+ * asigna en Empresas -> seguridad -> servicio -> MariaDB -> commit ->
+ * correo a la empresa (GreenMail en el puerto 3025) -> "Mi plan".
  *
  * Crea una empresa y su administrador con el dominio planes.sah-pruebas.com
- * y los borra al terminar, junto con sus compras.
+ * y los borra al terminar, junto con sus planes. Usa el administrador
+ * admin@sah.com de los datos de prueba del script SQL.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         "sah.correo.habilitado=true",
-        "sah.correo.ventas=ventas@sah.test",
+        "sah.correo.contacto=equipo@sah.test",
         "spring.mail.host=127.0.0.1",
         "spring.mail.port=3025",
+        // Sin usuario ni clave: no se heredan los de Gmail del .env local
+        "spring.mail.username=",
+        "spring.mail.password=",
         "spring.mail.properties.mail.smtp.auth=false",
         "spring.mail.properties.mail.smtp.starttls.enable=false"
 })
 class PlanIntegracionTest {
 
     private static final String DOMINIO = "@planes.sah-pruebas.com";
-    private static final String NUMERO = "4111111111111111";
-    private static final String ANIO = String.valueOf(Year.now().getValue() + 2);
 
     @RegisterExtension
     static GreenMailExtension servidorSmtp = new GreenMailExtension(ServerSetupTest.SMTP);
@@ -80,6 +81,7 @@ class PlanIntegracionTest {
     private Usuario jefe;
     private Plan plan;
     private RequestPostProcessor comoJefe;
+    private final RequestPostProcessor comoAdmin = user("admin@sah.com").roles("ADMIN");
 
     @BeforeEach
     void crearDatos() {
@@ -95,7 +97,7 @@ class PlanIntegracionTest {
 
         jefe = new Usuario();
         jefe.setNombres("Julia");
-        jefe.setApellidos("Compras");
+        jefe.setApellidos("Jefe");
         jefe.setCorreo("jefe." + sufijo + DOMINIO);
         jefe.setPassword("{noop}no-se-usa-para-iniciar-sesion");
         jefe.setRol("admin_empresa");
@@ -115,60 +117,63 @@ class PlanIntegracionTest {
     }
 
     private String ruta() {
-        return "/planes/" + plan.getId() + "/pago";
+        return "/empresas/" + empresa.getId() + "/plan";
     }
 
     @Test
-    @DisplayName("Paga con Visa: se guarda solo marca y últimos 4 y a SAH le llega el correo")
-    void compraCompleta() throws Exception {
-        mvc.perform(post(ruta()).with(comoJefe).with(csrf())
-                        .param("titular", "Julia Compras")
-                        .param("numero", "4111 1111 1111 1111")
-                        .param("mesVencimiento", "12")
-                        .param("anioVencimiento", ANIO)
-                        .param("cvv", "123"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/planes"));
+    @DisplayName("El admin de SAH asigna el plan: se guarda, la empresa recibe el correo y lo ve en Mi plan")
+    void asignacionCompleta() throws Exception {
+        // Antes: la empresa no tiene plan
+        mvc.perform(get("/planes").with(comoJefe))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("todavía no tiene un plan activo")))
+                .andExpect(content().string(containsString("equipo@sah.test")));
 
-        // En MariaDB: la compra existe con la marca y los últimos 4 dígitos
-        CompraPlan compra = compraPlanRepository
+        mvc.perform(post(ruta()).with(comoAdmin).with(csrf()).param("planId", plan.getId().toString()))
+                .andExpect(redirectedUrl("/empresas"))
+                .andExpect(flash().attribute("mensaje", containsString("Plan " + plan.getNombre() + " asignado")));
+
+        // En MariaDB, registrado por el administrador de SAH
+        CompraPlan asignado = compraPlanRepository
                 .findFirstByEmpresa_IdOrderByFechaCompraDescIdDesc(empresa.getId()).orElseThrow();
-        assertEquals(CompraPlan.MarcaTarjeta.visa, compra.getMarcaTarjeta());
-        assertEquals("1111", compra.getUltimosDigitos());
-        assertEquals(0, plan.getPrecio().compareTo(compra.getValor()));
+        assertEquals(plan.getId(), asignado.getPlan().getId());
+        assertEquals(0, plan.getPrecio().compareTo(asignado.getValor()));
+        assertEquals(LocalDate.now().plusMonths(plan.getDuracionMeses()), asignado.getVigenteHasta());
+        assertEquals("admin@sah.com", jdbc.queryForObject(
+                "SELECT u.correo FROM compras_plan c JOIN usuarios u ON u.id = c.usuario_id WHERE c.id = ?",
+                String.class, asignado.getId()));
 
-        // Ninguna columna de la fila guarda el número completo ni el CVV
-        Map<String, Object> fila = jdbc.queryForMap(
-                "SELECT * FROM compras_plan WHERE id = ?", compra.getId());
-        for (Object valor : fila.values()) {
-            String texto = String.valueOf(valor);
-            assertFalse(texto.contains(NUMERO), "Se guardó el número completo: " + texto);
-            assertFalse(texto.equals("123"), "Se guardó el CVV");
-        }
-
-        // Correo al equipo de SAH, después del commit
+        // Correo a la empresa, después del commit
         assertTrue(servidorSmtp.waitForIncomingEmail(10_000, 1));
         MimeMessage aviso = servidorSmtp.getReceivedMessages()[0];
-        assertEquals("ventas@sah.test", aviso.getAllRecipients()[0].toString());
-        assertTrue(aviso.getSubject().contains("plan " + plan.getNombre()));
-        String cuerpo = (String) aviso.getContent();
-        assertTrue(cuerpo.contains("Empresa prueba planes"));
-        assertTrue(cuerpo.contains("Visa terminada en 1111"));
-        assertFalse(cuerpo.contains(NUMERO));
+        assertEquals("contacto" + DOMINIO, aviso.getAllRecipients()[0].toString());
+        assertTrue(aviso.getSubject().contains("Tu plan " + plan.getNombre() + " está activo"));
+
+        // Mi plan: lo ve, sin opciones de compra
+        mvc.perform(get("/planes").with(comoJefe))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("PLAN ACTIVO")))
+                .andExpect(content().string(containsString(plan.getNombre())))
+                .andExpect(content().string(not(containsString("/pago"))));
+
+        // Empresas muestra el plan y la opción de renovarlo o cambiarlo
+        mvc.perform(get("/empresas").with(comoAdmin))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Renovar / cambiar")));
     }
 
     @Test
-    @DisplayName("Tarjeta no válida: vuelve al formulario con el error, sin repetir el número ni guardar nada")
-    void tarjetaInvalida() throws Exception {
-        mvc.perform(post(ruta()).with(comoJefe).with(csrf())
-                        .param("titular", "Julia Compras")
-                        .param("numero", "4111111111111112")
-                        .param("mesVencimiento", "12")
-                        .param("anioVencimiento", ANIO)
-                        .param("cvv", "123"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("El número de la tarjeta no es válido")))
-                .andExpect(content().string(not(containsString("4111111111111112"))));
+    @DisplayName("Empresa inactiva o sin plan elegido: no se asigna y se explica el motivo")
+    void asignacionRechazada() throws Exception {
+        mvc.perform(post(ruta()).with(comoAdmin).with(csrf()))
+                .andExpect(redirectedUrl("/empresas"))
+                .andExpect(flash().attribute("error", "Elige el plan que vas a asignar."));
+
+        empresa.setEstado(Empresa.EstadoEmpresa.inactivo);
+        empresaRepository.save(empresa);
+        mvc.perform(post(ruta()).with(comoAdmin).with(csrf()).param("planId", plan.getId().toString()))
+                .andExpect(redirectedUrl("/empresas"))
+                .andExpect(flash().attribute("error", containsString("está inactiva")));
 
         assertTrue(compraPlanRepository
                 .findFirstByEmpresa_IdOrderByFechaCompraDescIdDesc(empresa.getId()).isEmpty());
@@ -176,29 +181,26 @@ class PlanIntegracionTest {
     }
 
     @Test
-    @DisplayName("Solo el administrador de empresa entra a Planes; sin token CSRF no se registra el pago")
+    @DisplayName("Solo el admin de SAH asigna; Mi plan es solo del admin de empresa; ya no hay pago")
     void permisos() throws Exception {
-        mvc.perform(get("/planes").with(comoJefe))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString(plan.getNombre())));
-
-        mvc.perform(get("/planes").with(user("admin@sah.com").roles("ADMIN")))
+        // El administrador de empresa no puede asignarse un plan
+        mvc.perform(post(ruta()).with(comoJefe).with(csrf()).param("planId", plan.getId().toString()))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/planes").with(user("ana" + DOMINIO).roles("EMPLEADO")))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/planes"))
+        // Sin token CSRF tampoco (la configuración redirige en lugar de responder 403)
+        mvc.perform(post(ruta()).with(comoAdmin).param("planId", plan.getId().toString()))
                 .andExpect(status().is3xxRedirection());
 
-        // Sin token CSRF el pago no se procesa (la configuración de main
-        // redirige en lugar de responder 403): no queda ninguna compra
-        mvc.perform(post(ruta()).with(comoJefe)
-                        .param("titular", "Julia Compras").param("numero", NUMERO)
-                        .param("mesVencimiento", "12").param("anioVencimiento", ANIO).param("cvv", "123"))
-                .andExpect(status().is3xxRedirection());
+        assertTrue(compraPlanRepository
+                .findFirstByEmpresa_IdOrderByFechaCompraDescIdDesc(empresa.getId()).isEmpty());
 
-        List<Map<String, Object>> compras = jdbc.queryForList(
-                "SELECT id FROM compras_plan WHERE empresa_id = ?", empresa.getId());
-        assertTrue(compras.isEmpty());
+        // Mi plan
+        mvc.perform(get("/planes").with(comoAdmin)).andExpect(status().isForbidden());
+        mvc.perform(get("/planes").with(user("ana" + DOMINIO).roles("EMPLEADO"))).andExpect(status().isForbidden());
+        mvc.perform(get("/planes")).andExpect(status().is3xxRedirection());
+
+        // La compra con tarjeta ya no existe
+        mvc.perform(get("/planes/" + plan.getId() + "/pago").with(comoJefe)).andExpect(status().isNotFound());
+
         assertEquals(0, servidorSmtp.getReceivedMessages().length);
     }
 }

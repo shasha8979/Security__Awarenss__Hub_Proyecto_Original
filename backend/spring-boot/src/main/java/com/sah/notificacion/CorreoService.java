@@ -1,5 +1,7 @@
 package com.sah.notificacion;
 
+import com.sah.dto.SolicitudContactoDTO;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -8,9 +10,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
-import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 
 /**
  * Envio de correos de la plataforma (Sesion 8).
@@ -68,33 +68,97 @@ public class CorreoService {
         return enviar(correo, "Nueva capacitación asignada: " + titulo, texto);
     }
 
-    /**
-     * Aviso al equipo de SAH de que una empresa compró un plan.
-     * De la tarjeta solo incluye la marca y los últimos 4 dígitos.
-     */
-    public boolean enviarAvisoCompraPlan(String destinatario, PlanAdquiridoEvento compra) {
+    /** Aviso a la empresa de que SAH activó su plan. */
+    public boolean enviarAvisoPlanAsignado(PlanAsignadoEvento asignado) {
 
-        NumberFormat pesos = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-CO"));
-        DateTimeFormatter fechaHora = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
         DateTimeFormatter fecha = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-        String texto = "Nueva compra de plan en Security Awareness Hub.\n\n"
-                + "Empresa: " + compra.empresa() + " (NIT " + compra.nit() + ")\n"
-                + "Plan: " + compra.plan() + "\n"
-                + "Valor: " + pesos.format(compra.valor()) + "\n"
-                + "Vigente hasta: " + (compra.vigenteHasta() == null ? "—" : compra.vigenteHasta().format(fecha)) + "\n"
-                + "Fecha de compra: " + (compra.fechaCompra() == null ? "—" : compra.fechaCompra().format(fechaHora)) + "\n\n"
-                + "Comprado por: " + compra.comprador() + " <" + compra.correoComprador() + ">\n"
-                + "Tarjeta: " + compra.marcaTarjeta() + " terminada en " + compra.ultimosDigitos() + "\n\n"
-                + "Pago simulado: no se realizó ningún cobro real. Por seguridad, la "
-                + "plataforma no guarda el número completo de la tarjeta ni el CVV.\n\n"
+        String texto = "Hola,\n\n"
+                + "Ya activamos el plan " + asignado.plan() + " para " + asignado.empresa() + ".\n\n"
+                + "Estudiantes: " + (asignado.maxEstudiantes() == null ? "sin límite" : "hasta " + asignado.maxEstudiantes()) + "\n"
+                + "Vigente hasta: " + asignado.vigenteHasta().format(fecha) + "\n\n"
+                + "El administrador de tu empresa ya puede ingresar a Security Awareness Hub "
+                + "para registrar a los estudiantes y asignarles las capacitaciones.\n\n"
+                + "Security Awareness Hub — Capacita · Concientiza · Protege";
+
+        return enviar(asignado.correoEmpresa(),
+                "Tu plan " + asignado.plan() + " está activo — Security Awareness Hub", texto);
+    }
+
+    /**
+     * Solicitud del formulario público de contacto, dirigida al equipo de SAH.
+     * Responder-a (Reply-To) es el correo de la empresa: al pulsar "Responder"
+     * en el buzón, la respuesta le llega directamente a quien escribió.
+     */
+    public boolean enviarSolicitudContacto(String destinatario, SolicitudContactoDTO s) {
+
+        String texto = "Nueva solicitud de contacto desde el sitio web de Security Awareness Hub.\n\n"
+                + "EMPRESA\n"
+                + "Nombre: " + s.empresa() + "\n"
+                + "NIT: " + opcional(s.nit()) + "\n"
+                + "Plan de interés: " + s.plan() + "\n\n"
+                + "CONTACTO\n"
+                + "Nombre: " + s.nombreContacto() + "\n"
+                + "Cargo: " + opcional(s.cargo()) + "\n"
+                + "Correo: " + s.correo() + "\n"
+                + "Teléfono: " + s.telefono() + "\n\n"
+                + "MENSAJE\n"
+                + (s.mensaje() == null || s.mensaje().isBlank() ? "(sin mensaje)" : s.mensaje()) + "\n\n"
+                + "La persona autorizó el tratamiento de sus datos para ser contactada.\n"
+                + "Responde a este correo para escribirle directamente a la empresa.\n\n"
                 + "Security Awareness Hub — Capacita · Concientiza · Protege";
 
         return enviar(destinatario,
-                "Nueva compra: plan " + compra.plan() + " — " + compra.empresa(), texto);
+                "Solicitud de contacto: " + s.empresa() + " — plan " + s.plan(),
+                texto, s.correo());
+    }
+
+    /** Código para que la empresa confirme su correo antes de enviar la solicitud. */
+    public boolean enviarCodigoVerificacionContacto(
+            String correo, String nombre, String codigo, long minutosVigencia) {
+
+        String texto = "Hola " + nombre + ",\n\n"
+                + "Recibimos tu solicitud de información en Security Awareness Hub.\n"
+                + "Para confirmar que este correo es tuyo, escribe este código en la página:\n\n"
+                + "    " + codigo + "\n\n"
+                + "El código vence en " + minutosVigencia + " minutos. No lo compartas con nadie:\n"
+                + "nuestro equipo nunca te lo pedirá por teléfono ni por chat.\n\n"
+                + "Si no fuiste tú, ignora este mensaje: la solicitud no se enviará.\n\n"
+                + "Security Awareness Hub — Capacita · Concientiza · Protege";
+
+        // El código va solo en el cuerpo: el asunto queda escrito en el log
+        return enviar(correo, "Tu código de verificación — Security Awareness Hub", texto);
+    }
+
+    /**
+     * Copia para la empresa de la solicitud que confirmó: le queda constancia
+     * en su correo de qué envió y de que el equipo la recibió.
+     */
+    public boolean enviarConfirmacionSolicitud(SolicitudContactoDTO s) {
+
+        String texto = "Hola " + s.nombreContacto() + ",\n\n"
+                + "Confirmamos tu correo y recibimos tu solicitud. Nuestro equipo la revisará\n"
+                + "y te contactará pronto a este correo o al teléfono " + s.telefono() + ".\n\n"
+                + "RESUMEN DE TU SOLICITUD\n"
+                + "Empresa: " + s.empresa() + "\n"
+                + "NIT: " + opcional(s.nit()) + "\n"
+                + "Plan de interés: " + s.plan() + "\n"
+                + "Mensaje: " + (s.mensaje() == null || s.mensaje().isBlank() ? "(sin mensaje)" : s.mensaje()) + "\n\n"
+                + "Si algún dato no es correcto, responde a este correo.\n\n"
+                + "Security Awareness Hub — Capacita · Concientiza · Protege";
+
+        return enviar(s.correo(), "Recibimos tu solicitud — Security Awareness Hub", texto);
+    }
+
+    private static String opcional(String valor) {
+        return valor == null || valor.isBlank() ? "—" : valor;
     }
 
     boolean enviar(String destinatario, String asunto, String texto) {
+        return enviar(destinatario, asunto, texto, null);
+    }
+
+    boolean enviar(String destinatario, String asunto, String texto, String responderA) {
 
         if (!habilitado) {
             log.info("Correo deshabilitado (MAIL_ENABLED=false): no se envió \"{}\" a {}",
@@ -107,6 +171,9 @@ public class CorreoService {
         mensaje.setTo(destinatario);
         mensaje.setSubject(asunto);
         mensaje.setText(texto);
+        if (responderA != null && !responderA.isBlank()) {
+            mensaje.setReplyTo(responderA);
+        }
 
         try {
             mailSender.send(mensaje);

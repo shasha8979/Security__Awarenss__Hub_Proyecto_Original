@@ -1,5 +1,5 @@
 /* =========================================================
-   PLANES DE CAPACITACIÓN Y PAGO (planes/lista.html, planes/pago.html)
+   PLANES DE CAPACITACIÓN ("Mi plan" del administrador de empresa, planes/lista.html)
    Usa los colores del tema (tema-sah.css), que se carga después.
 ========================================================= */
 
@@ -122,105 +122,20 @@
     pointer-events: none;
 }
 
-/* ---------- Formulario de pago ---------- */
 
-.pago-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-    gap: 24px;
-    align-items: start;
+
+/* "Mi plan" del administrador de empresa: una sola tarjeta */
+.mi-plan {
+    max-width: 560px;
 }
 
-.pago-resumen dl {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 8px 16px;
-    margin: 16px 0 0;
-}
-
-.pago-resumen dt {
-    color: var(--sah-text-3, #6f7c77);
-}
-
-.pago-resumen dd {
-    margin: 0;
-    font-weight: 600;
-    text-align: right;
-}
-
-.pago-total {
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid var(--sah-border);
-    display: flex;
-    justify-content: space-between;
-    font-size: 18px;
-    font-weight: 800;
-}
-
-.tarjetas-aceptadas {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 18px;
-}
-
-.tarjetas-aceptadas span {
-    padding: 4px 10px;
-    border: 1px solid var(--sah-border);
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 1px;
-}
-
-.pago-fila {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 12px;
-}
-
-.pago-nota {
-    margin: 18px 0 0;
-    padding: 12px 14px;
-    border-radius: var(--sah-radius);
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px dashed var(--sah-border);
+.plan-ayuda {
+    margin-top: 24px;
     color: var(--sah-text-2, #a7b3ae);
-    font-size: 13px;
-    line-height: 1.5;
 }
 
-/* Campo con error: en el formulario de pago los textos de ayuda solo
-   aparecen cuando hay un error, por eso van en rojo */
-.form-group.con-error input,
-.form-group.con-error select {
-    border-color: var(--sah-danger) !important;
+.plan-ayuda a {
+    color: var(--sah-primary);
 }
 
-.pago-layout .field-hint {
-    display: block;
-    margin-top: 6px;
-    color: var(--sah-danger);
-}
 
-/* ---------- Celular ---------- */
-
-@media (max-width: 800px) {
-    .pago-layout {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 480px) {
-    .pago-fila {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .pago-fila .form-group:last-child {
-        grid-column: 1 / -1;
-    }
-
-    .plan-card {
-        padding: 22px 18px;
-    }
-}

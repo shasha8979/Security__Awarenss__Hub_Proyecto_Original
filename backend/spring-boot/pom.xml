@@ -109,6 +109,24 @@
             </plugin>
 
             <!--
+                Las pruebas nunca envían correos reales, aunque el .env local
+                tenga Gmail configurado (MAIL_ENABLED=true): las propiedades
+                del sistema pesan más que el .env. Las pruebas de correo
+                activan su propio servidor GreenMail con @TestPropertySource.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <MAIL_ENABLED>false</MAIL_ENABLED>
+                        <MAIL_HOST>127.0.0.1</MAIL_HOST>
+                        <MAIL_PORT>3025</MAIL_PORT>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+
+            <!--
                 Además de src/main/resources, se copian a static/ los CSS e
                 imágenes del frontend original. Así las vistas Thymeleaf usan
                 exactamente los mismos archivos (una sola fuente de estilos):

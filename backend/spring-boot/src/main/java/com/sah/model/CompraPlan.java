@@ -7,11 +7,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * Compra de un plan por una empresa (tabla compras_plan).
+ * Plan asignado a una empresa (tabla compras_plan).
  *
- * Pago simulado: de la tarjeta solo se guardan la marca y los últimos
- * 4 dígitos. El número completo y el CVV nunca llegan a la base de
- * datos (norma PCI DSS); se validan en memoria y se descartan.
+ * La empresa elige el plan en el formulario público de contacto y paga
+ * por fuera de la plataforma; el administrador de SAH registra aquí el
+ * plan y su vigencia (PlanService.asignar). La plataforma no recibe
+ * pagos ni datos de tarjetas.
  */
 @Entity
 @Table(name = "compras_plan")
@@ -29,22 +30,12 @@ public class CompraPlan {
     @JoinColumn(name = "plan_id", nullable = false)
     private Plan plan;
 
-    /** Administrador de empresa que hizo la compra. */
+    /** Administrador de SAH que registró el plan. */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "usuario_id", nullable = false)
-    private Usuario comprador;
+    private Usuario registradoPor;
 
-    @Column(nullable = false, length = 100)
-    private String titular;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "marca_tarjeta", nullable = false)
-    private MarcaTarjeta marcaTarjeta;
-
-    @Column(name = "ultimos_digitos", nullable = false, length = 4)
-    private String ultimosDigitos;
-
-    /** Precio del plan en el momento de la compra. */
+    /** Precio del plan en el momento de la asignación. */
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valor;
 
@@ -53,15 +44,6 @@ public class CompraPlan {
 
     @Column(name = "vigente_hasta", nullable = false)
     private LocalDate vigenteHasta;
-
-    public enum MarcaTarjeta {
-        visa,
-        mastercard;
-
-        public String etiqueta() {
-            return this == visa ? "Visa" : "Mastercard";
-        }
-    }
 
     public CompraPlan() {
     }
@@ -102,36 +84,12 @@ public class CompraPlan {
         this.plan = plan;
     }
 
-    public Usuario getComprador() {
-        return comprador;
+    public Usuario getRegistradoPor() {
+        return registradoPor;
     }
 
-    public void setComprador(Usuario comprador) {
-        this.comprador = comprador;
-    }
-
-    public String getTitular() {
-        return titular;
-    }
-
-    public void setTitular(String titular) {
-        this.titular = titular;
-    }
-
-    public MarcaTarjeta getMarcaTarjeta() {
-        return marcaTarjeta;
-    }
-
-    public void setMarcaTarjeta(MarcaTarjeta marcaTarjeta) {
-        this.marcaTarjeta = marcaTarjeta;
-    }
-
-    public String getUltimosDigitos() {
-        return ultimosDigitos;
-    }
-
-    public void setUltimosDigitos(String ultimosDigitos) {
-        this.ultimosDigitos = ultimosDigitos;
+    public void setRegistradoPor(Usuario registradoPor) {
+        this.registradoPor = registradoPor;
     }
 
     public BigDecimal getValor() {
